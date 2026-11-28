@@ -1,4 +1,5 @@
-﻿@{
+﻿@model IEnumerable<AuctionCardViewModel>
+@{
     ViewData["Title"] = "History Worth Bidding For";
 }
 
@@ -12,7 +13,10 @@
         </p>
         <div class="d-flex justify-content-center gap-3 mt-4">
             <a href="#auctions" class="btn btn-warning btn-lg px-4 fw-semibold">Explore Live Auctions</a>
-            <a asp-controller="Account" asp-action="Signup" class="btn btn-outline-light btn-lg px-4">Register to Bid</a>
+            @if (User.Identity?.IsAuthenticated != true)
+            {
+                <a asp-controller="Account" asp-action="Signup" class="btn btn-outline-light btn-lg px-4">Register to Bid</a>
+            }
         </div>
     </div>
 </section>
@@ -26,20 +30,20 @@
                     <h5 class="fw-bold mb-3"><i class="bi bi-funnel me-2"></i>Filter Items</h5>
                     <div class="mb-3">
                         <label class="form-label font-monospace small text-muted">CATEGORY</label>
-                        <div class="form-check">
-                            <input class="form-check-input filter-check" type="checkbox" value="Ancient Coins" id="c1" checked />
-                            <label class="form-check-label" for="c1">Ancient Coins</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input filter-check" type="checkbox" value="Decorative" id="c2" checked />
-                            <label class="form-check-label" for="c2">Decorative Artifacts</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input filter-check" type="checkbox" value="Relics & Jewelry" id="c3" checked />
-                            <label class="form-check-label" for="c3">Relics &amp; Jewelry</label>
-                        </div>
+                        @{
+                            var i = 0;
+                        }
+                        @foreach (var cat in ListingOptions.CategoryItems)
+                        {
+                            i++;
+                            <div class="form-check">
+                                <input class="form-check-input filter-check" type="checkbox"
+                                       value="@cat.Value" id="cat-@i" checked />
+                                <label class="form-check-label" for="cat-@i">@cat.Text</label>
+                            </div>
+                        }
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-1">
                         <label class="form-label font-monospace small text-muted">VERIFICATION STATUS</label>
                         <span class="badge bg-success-subtle text-success d-block text-start p-2">
                             <i class="bi bi-shield-check me-1"></i> Video Verified Only
@@ -53,9 +57,14 @@
         <div class="col-md-9">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h4 class="fw-bold m-0">Live 24-Hour Timed Auctions</h4>
-                <span class="badge bg-dark px-3 py-2" id="active-count">0 Active Items</span>
+                <span class="badge bg-dark px-3 py-2" id="active-count">@Model.Count() Active Items</span>
             </div>
-            <div class="row g-4" id="listings-container"></div>
+
+            <div id="flash" class="alert d-none py-2 small" role="status"></div>
+
+            <div class="row g-4" id="listings-container" aria-live="polite">
+                <partial name="_AuctionList" model="Model" />
+            </div>
         </div>
     </div>
 </div>
@@ -65,15 +74,18 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-header-title fw-bold" id="modalTitle">Place Your Bid</h5>
+                <h5 class="modal-title fw-bold" id="modalTitle">Place Your Bid</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <p id="modalItemDetails" class="text-muted small"></p>
+                <div id="bidError" class="alert alert-danger py-2 small d-none" role="alert"></div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Your Bid Amount ($USD)</label>
-                    <input type="number" class="form-control" id="bidInput" step="10">
-                    <div class="form-text">Bid must be higher than current price.</div>
+                    <label class="form-label fw-bold" for="bidInput">Your Bid Amount (USD)</label>
+                    <input type="number" class="form-control" id="bidInput" step="0.01" />
+                    <div class="form-text">
+                        Bids must be at least $@(AuctionRules.MinIncrement.ToString("N0")) above the current high bid.
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -84,129 +96,162 @@
     </div>
 </div>
 
-@section Styles {
-    <style>
-        .card-img-top {
-            height: 220px;
-            object-fit: cover;
-        }
-    </style>
-}
+@* Renders a hidden field with the antiforgery token for the JavaScript below to send back *@
+@Html.AntiForgeryToken()
 
 @section Scripts {
     <script>
-        // Sample auction dataset
-        let auctions = [
-            {
-                id: 1,
-                title: "Roman Silver Denarius (138 AD)",
-                category: "Ancient Coins",
-                description: "Verified obverse/reverse details with video proof.",
-                currentBid: 450,
-                endTime: new Date().getTime() + (4 * 3600 + 12 * 60) * 1000,
-                image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=500"
-            },
-            {
-                id: 2,
-                title: "18th Century Brass Desk Globe",
-                category: "Decorative",
-                description: "360-degree rotation evidence confirmed by reviewer.",
-                currentBid: 820,
-                endTime: new Date().getTime() + (11 * 3600 + 45 * 60) * 1000,
-                image: "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=500"
-            },
-            {
-                id: 3,
-                title: "Ottoman Carved Wooden Box",
-                category: "Relics & Jewelry",
-                description: "Complete documentation and stamp inspection attached.",
-                currentBid: 310,
-                endTime: new Date().getTime() + (18 * 3600 + 2 * 60) * 1000,
-                image: "https://images.unsplash.com/photo-1544816155-12df9643f363?w=500"
-            }
-        ];
+        const filterUrl = '@Url.Action("Filter", "Home")';
+        const bidUrl = '@Url.Action("Place", "Bids")';
+        const loginUrl = '@Url.Action("Login", "Account")';
 
-        let selectedAuctionId = null;
+        const container = document.getElementById('listings-container');
+        const countBadge = document.getElementById('active-count');
+        const modalEl = document.getElementById('bidModal');
+        const bidModal = new bootstrap.Modal(modalEl);
+        const bidInput = document.getElementById('bidInput');
+        const bidError = document.getElementById('bidError');
+        const confirmBtn = document.getElementById('confirmBidBtn');
+        const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
 
-        function formatTimeRemaining(endTime) {
-            const total = endTime - new Date().getTime();
-            if (total <= 0) return "Ended";
-            const hours = Math.floor((total / (1000 * 60 * 60)) % 24);
-            const minutes = Math.floor((total / 1000 / 60) % 60);
-            const seconds = Math.floor((total / 1000) % 60);
-            return `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
+        let activeBid = null;   // { id, title, min } of the auction in the modal
+
+        // ---------- helpers ----------
+        function pad(n) { return String(n).padStart(2, '0'); }
+
+        function formatRemaining(ms) {
+            if (ms <= 0) return 'Ended';
+            const total = Math.floor(ms / 1000);
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            return `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
         }
 
-        function renderAuctions() {
-            const container = document.getElementById('listings-container');
-            const selectedCategories = Array.from(document.querySelectorAll('.filter-check:checked')).map(c => c.value);
-
-            const filtered = auctions.filter(item => selectedCategories.includes(item.category));
-            document.getElementById('active-count').textContent = `${filtered.length} Active Items`;
-
-            container.innerHTML = filtered.map(item => `
-                <div class="col-md-4">
-                    <div class="card h-100 shadow-sm border-0">
-                        <span class="position-absolute top-0 end-0 badge bg-danger m-2">
-                            <i class="bi bi-clock me-1"></i><span id="timer-${item.id}">${formatTimeRemaining(item.endTime)}</span>
-                        </span>
-                        <img src="${item.image}" class="card-img-top" alt="${item.title}">
-                        <div class="card-body">
-                            <span class="badge bg-secondary mb-2">${item.category}</span>
-                            <h6 class="card-title fw-bold">${item.title}</h6>
-                            <p class="card-text small text-muted mb-2">${item.description}</p>
-                            <div class="d-flex justify-content-between align-items-center mt-3">
-                                <div>
-                                    <small class="text-muted d-block">Current High Bid</small>
-                                    <strong class="text-success fs-5">$${item.currentBid.toFixed(2)}</strong>
-                                </div>
-                                <button class="btn btn-warning btn-sm fw-bold px-3" onclick="openBidModal(${item.id})">Bid Now</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function openBidModal(id) {
-            const item = auctions.find(a => a.id === id);
-            selectedAuctionId = id;
-            document.getElementById('modalTitle').textContent = `Bid on ${item.title}`;
-            document.getElementById('modalItemDetails').textContent =
-                `Current highest bid is $${item.currentBid.toFixed(2)}. Minimum bid requirement: $${(item.currentBid + 10).toFixed(2)}.`;
-            document.getElementById('bidInput').value = item.currentBid + 10;
-            document.getElementById('bidInput').min = item.currentBid + 10;
-
-            const modal = new bootstrap.Modal(document.getElementById('bidModal'));
-            modal.show();
-        }
-
-        document.getElementById('confirmBidBtn').addEventListener('click', () => {
-            const bidVal = parseFloat(document.getElementById('bidInput').value);
-            const item = auctions.find(a => a.id === selectedAuctionId);
-
-            if (bidVal > item.currentBid) {
-                item.currentBid = bidVal;
-                renderAuctions();
-                bootstrap.Modal.getInstance(document.getElementById('bidModal')).hide();
-            } else {
-                alert("Your bid must exceed the current high bid!");
-            }
-        });
-
-        document.querySelectorAll('.filter-check').forEach(chk => {
-            chk.addEventListener('change', renderAuctions);
-        });
-
-        // Update timer display every second
-        setInterval(() => {
-            auctions.forEach(item => {
-                const el = document.getElementById(`timer-${item.id}`);
-                if (el) el.textContent = formatTimeRemaining(item.endTime);
+        function tick() {
+            document.querySelectorAll('.countdown').forEach(el => {
+                const ms = new Date(el.dataset.end).getTime() - Date.now();
+                el.textContent = formatRemaining(ms);
+                if (ms <= 0) {
+                    const btn = el.closest('.card').querySelector('.bid-btn');
+                    if (btn) btn.disabled = true;
+                }
             });
-        }, 1000);
+        }
 
-        // Initial render
-        renderAuctions();
+        function showFlash(message, type) {
+            const box = document.getElementById('flash');
+            box.className = `alert alert-${type} py-2 small`;
+            box.textContent = message;   // textContent, never innerHTML, for text we didn't write
+            setTimeout(() => box.classList.add('d-none'), 6000);
+        }
+
+        function showBidError(message) {
+            bidError.textContent = message;
+            bidError.classList.remove('d-none');
+        }
+
+        // ---------- AJAX: load the (filtered) list ----------
+        async function loadList(quiet) {
+            const params = new URLSearchParams();
+            document.querySelectorAll('.filter-check:checked').forEach(c => params.append('categories', c.value));
+
+            if (!quiet) container.classList.add('opacity-50');
+            try {
+                const res = await fetch(`${filterUrl}?${params}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!res.ok) throw new Error('Request failed');
+
+                container.innerHTML = await res.text();   // this HTML comes from our own server
+
+                const meta = container.querySelector('#list-meta');
+                countBadge.textContent = `${meta ? meta.dataset.count : 0} Active Items`;
+                tick();
+            } catch (err) {
+                if (!quiet) showFlash('Could not refresh the auctions. Please try again.', 'danger');
+            } finally {
+                container.classList.remove('opacity-50');
+            }
+        }
+
+        document.querySelectorAll('.filter-check').forEach(chk =>
+            chk.addEventListener('change', () => loadList(false)));
+
+        // ---------- open the bid modal ----------
+        // The list is replaced on every refresh, so listen on the container
+        // (event delegation) instead of on each button
+        container.addEventListener('click', (e) => {
+            const btn = e.target.closest('.bid-btn');
+            if (!btn) return;
+
+            activeBid = {
+                id: btn.dataset.id,
+                title: btn.dataset.title,
+                min: parseFloat(btn.dataset.min)
+            };
+
+            const price = parseFloat(btn.dataset.price);
+            const label = btn.dataset.hasBids === '1' ? 'Current high bid' : 'Starting bid';
+
+            document.getElementById('modalTitle').textContent = `Bid on ${activeBid.title}`;
+            document.getElementById('modalItemDetails').textContent =
+                `${label}: $${price.toFixed(2)}. Minimum bid: $${activeBid.min.toFixed(2)}.`;
+
+            bidInput.value = activeBid.min.toFixed(2);
+            bidInput.min = activeBid.min;
+            bidError.classList.add('d-none');
+            bidModal.show();
+        });
+
+        // ---------- AJAX: place the bid ----------
+        confirmBtn.addEventListener('click', async () => {
+            if (!activeBid) return;
+
+            const amount = parseFloat(bidInput.value);
+            if (isNaN(amount) || amount < activeBid.min) {
+                showBidError(`Your bid must be at least $${activeBid.min.toFixed(2)}.`);
+                return;
+            }
+
+            confirmBtn.disabled = true;
+            try {
+                const res = await fetch(bidUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': tokenInput.value,
+                        'X-Requested-With': 'XMLHttpRequest'   // makes the server answer 401, not a login-page redirect
+                    },
+                    body: JSON.stringify({ listingId: Number(activeBid.id), amount: amount })
+                });
+
+                if (res.status === 401) { window.location.href = loginUrl; return; }
+                if (res.status === 403) { showBidError('Your account cannot place bids.'); return; }
+
+                const data = await res.json().catch(() => null);
+
+                if (res.ok && data && data.ok) {
+                    bidModal.hide();
+                    await loadList(true);
+                    showFlash(data.message, 'success');
+                } else {
+                    showBidError(data && data.message ? data.message : 'Something went wrong. Please try again.');
+                    if (res.status === 409 || res.status === 404) await loadList(true);   // price changed or auction gone
+                }
+            } catch (err) {
+                showBidError('Network error. Please try again.');
+            } finally {
+                confirmBtn.disabled = false;
+            }
+        });
+
+        // ---------- live feel ----------
+        setInterval(tick, 1000);
+        setInterval(() => {
+            if (!document.querySelector('.modal.show')) loadList(true);   // refresh prices every 30s
+        }, 30000);
+
+        tick();
     </script>
 }

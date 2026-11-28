@@ -60,6 +60,7 @@
                         <th>Category</th>
                         <th>Reviewer</th>
                         <th>Start Price</th>
+                        <th>High Bid</th>
                         <th>Status</th>
                         <th>Submitted</th>
                         <th class="text-end">Action</th>
@@ -69,7 +70,7 @@
                     @if (!Model.Any())
                     {
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">
+                            <td colspan="8" class="text-center text-muted py-4">
                                 You haven't submitted anything yet. Click "New Listing" to start.
                             </td>
                         </tr>
@@ -81,6 +82,7 @@
                             <td>@l.Category</td>
                             <td class="small">@l.Reviewer?.FullName</td>
                             <td>$@(l.StartingPrice.ToString("N2"))</td>
+                            <td>@(l.CurrentBid > 0 ? "$" + l.CurrentBid.ToString("N2") : "—")</td>
                             <td><partial name="_StatusBadge" model="l.Status" /></td>
                             <td class="small text-muted">@l.CreatedAt.ToString("yyyy-MM-dd")</td>
                             <td class="text-end text-nowrap">

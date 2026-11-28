@@ -1,0 +1,1 @@
+﻿UPDATE Listings SET AuctionEndsAt = DATEADD(minute, 2, GETUTCDATE()) WHERE Id = 3;

@@ -35,6 +35,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 // role changes and suspensions take effect almost immediately
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
     options.ValidationInterval = TimeSpan.FromSeconds(10));
+// Lets JavaScript send the antiforgery token as a header instead of a form field
+builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 
 var app = builder.Build();
 

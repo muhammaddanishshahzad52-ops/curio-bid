@@ -94,6 +94,37 @@ namespace CurioBid.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("CurioBid.Models.Bid", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("BidderId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PlacedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BidderId");
+
+                    b.HasIndex("ListingId", "Amount");
+
+                    b.ToTable("Bids");
+                });
+
             modelBuilder.Entity("CurioBid.Models.Listing", b =>
                 {
                     b.Property<int>("Id")
@@ -112,6 +143,10 @@ namespace CurioBid.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal>("CurrentBid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -119,6 +154,9 @@ namespace CurioBid.Migrations
                     b.Property<string>("EvidenceType")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HighBidderId")
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("ImageUrl")
                         .HasColumnType("nvarchar(max)");
@@ -132,6 +170,12 @@ namespace CurioBid.Migrations
 
                     b.Property<string>("ReviewerNote")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("SellerId")
                         .IsRequired()
@@ -156,9 +200,13 @@ namespace CurioBid.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("HighBidderId");
+
                     b.HasIndex("SellerId");
 
                     b.HasIndex("ReviewerId", "Status");
+
+                    b.HasIndex("Status", "AuctionEndsAt");
 
                     b.ToTable("Listings");
                 });
@@ -296,8 +344,32 @@ namespace CurioBid.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CurioBid.Models.Bid", b =>
+                {
+                    b.HasOne("CurioBid.Models.ApplicationUser", "Bidder")
+                        .WithMany()
+                        .HasForeignKey("BidderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CurioBid.Models.Listing", "Listing")
+                        .WithMany("Bids")
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Bidder");
+
+                    b.Navigation("Listing");
+                });
+
             modelBuilder.Entity("CurioBid.Models.Listing", b =>
                 {
+                    b.HasOne("CurioBid.Models.ApplicationUser", "HighBidder")
+                        .WithMany()
+                        .HasForeignKey("HighBidderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CurioBid.Models.ApplicationUser", "Reviewer")
                         .WithMany()
                         .HasForeignKey("ReviewerId")
@@ -309,6 +381,8 @@ namespace CurioBid.Migrations
                         .HasForeignKey("SellerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("HighBidder");
 
                     b.Navigation("Reviewer");
 
@@ -364,6 +438,11 @@ namespace CurioBid.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CurioBid.Models.Listing", b =>
+                {
+                    b.Navigation("Bids");
                 });
 #pragma warning restore 612, 618
         }

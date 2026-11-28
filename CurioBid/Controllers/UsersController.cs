@@ -232,12 +232,11 @@ namespace CurioBid.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // =========================================================================
-            // NEW CODE: Listings are records that reference this user, so keep the account and suspend it instead
-            // =========================================================================
-            if (await _db.Listings.AnyAsync(l => l.SellerId == id || l.ReviewerId == id))
+            // Listings and bids reference this user, so keep the account and suspend it instead
+            if (await _db.Listings.AnyAsync(l => l.SellerId == id || l.ReviewerId == id) ||
+                await _db.Bids.AnyAsync(b => b.BidderId == id))
             {
-                TempData["Error"] = "This user has listings on record and cannot be deleted. Suspend the account instead.";
+                TempData["Error"] = "This user has listings or bids on record and cannot be deleted. Suspend the account instead.";
                 return RedirectToAction(nameof(Index));
             }
 

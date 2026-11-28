@@ -1,0 +1,19 @@
+﻿@model IEnumerable<AuctionCardViewModel>
+
+@* Hidden marker so JavaScript can read how many items came back *@
+<div id="list-meta" data-count="@Model.Count()" hidden></div>
+
+@if (!Model.Any())
+{
+    <div class="col-12">
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-inbox display-4 d-block mb-2"></i>
+            No live auctions match your filters.
+        </div>
+    </div>
+}
+
+@foreach (var item in Model)
+{
+    <partial name="_AuctionCard" model="item" />
+}
