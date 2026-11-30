@@ -16,21 +16,35 @@ namespace CurioBid.Controllers
             _db = db;
         }
 
-        // Full page: every live auction
         [HttpGet]
         public async Task<IActionResult> Index()
         {
-            var auctions = await GetAuctionsAsync(null);
-            return View(auctions);
+            var now = DateTime.UtcNow;
+            var nowOffset = DateTimeOffset.UtcNow;
+
+            var filterCategories = await _db.Categories
+                .AsNoTracking()
+                .Where(c =>
+                    (c.IsActive && c.ReviewerLinks.Any(r => r.Reviewer!.LockoutEnd == null || r.Reviewer.LockoutEnd <= nowOffset))
+                    || c.Listings.Any(l => l.Status == ListingStatus.Approved && l.AuctionEndsAt > now))
+                .OrderBy(c => c.Name)
+                .ToListAsync();
+
+            var model = new HomeIndexViewModel
+            {
+                Auctions = await GetAuctionsAsync(null),
+                FilterCategories = filterCategories
+            };
+
+            return View(model);
         }
 
-        // AJAX endpoint: returns only the list HTML, not a whole page
+        // AJAX endpoint: returns only the list HTML
         [HttpGet]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public async Task<IActionResult> Filter(string[]? categories)
+        public async Task<IActionResult> Filter(int[]? categories)
         {
-            // No boxes ticked = show nothing (same behaviour as the old page)
-            var auctions = await GetAuctionsAsync(categories ?? Array.Empty<string>());
+            var auctions = await GetAuctionsAsync(categories ?? Array.Empty<int>());
             return PartialView("_AuctionList", auctions);
         }
 
@@ -40,7 +54,7 @@ namespace CurioBid.Controllers
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
 
-        private async Task<List<AuctionCardViewModel>> GetAuctionsAsync(string[]? categories)
+        private async Task<List<AuctionCardViewModel>> GetAuctionsAsync(int[]? categories)
         {
             var now = DateTime.UtcNow;
             var me = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -51,17 +65,16 @@ namespace CurioBid.Controllers
 
             if (categories != null)
             {
-                query = query.Where(l => categories.Contains(l.Category));
+                query = query.Where(l => categories.Contains(l.CategoryId));
             }
 
-            // Select() turns each row straight into a card model; SQL does the bid count
             return await query
                 .OrderBy(l => l.AuctionEndsAt)
                 .Select(l => new AuctionCardViewModel
                 {
                     Id = l.Id,
                     Title = l.Title,
-                    Category = l.Category,
+                    Category = l.Category!.Name,
                     Description = l.Description,
                     ImageUrl = l.ImageUrl,
                     StartingPrice = l.StartingPrice,

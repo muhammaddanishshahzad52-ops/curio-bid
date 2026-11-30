@@ -46,7 +46,7 @@
                         <tr>
                             <td class="font-monospace small">#CB-@l.Id</td>
                             <td class="fw-semibold">@l.Title</td>
-                            <td>@l.Category</td>
+                            <td>@l.Category?.Name</td>
                             <td class="small">@l.Seller?.FullName</td>
                             <td>$@(l.StartingPrice.ToString("N2"))</td>
                             <td class="small text-muted">@l.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>

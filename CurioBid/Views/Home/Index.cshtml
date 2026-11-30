@@ -1,4 +1,4 @@
-﻿@model IEnumerable<AuctionCardViewModel>
+﻿@model HomeIndexViewModel
 @{
     ViewData["Title"] = "History Worth Bidding For";
 }
@@ -30,17 +30,17 @@
                     <h5 class="fw-bold mb-3"><i class="bi bi-funnel me-2"></i>Filter Items</h5>
                     <div class="mb-3">
                         <label class="form-label font-monospace small text-muted">CATEGORY</label>
-                        @{
-                            var i = 0;
-                        }
-                        @foreach (var cat in ListingOptions.CategoryItems)
+                        @foreach (var cat in Model.FilterCategories)
                         {
-                            i++;
                             <div class="form-check">
                                 <input class="form-check-input filter-check" type="checkbox"
-                                       value="@cat.Value" id="cat-@i" checked />
-                                <label class="form-check-label" for="cat-@i">@cat.Text</label>
+                                       value="@cat.Id" id="cat-@cat.Id" checked />
+                                <label class="form-check-label" for="cat-@cat.Id">@cat.Name</label>
                             </div>
+                        }
+                        @if (!Model.FilterCategories.Any())
+                        {
+                            <p class="small text-muted mb-0">No categories yet.</p>
                         }
                     </div>
                     <div class="mb-1">
@@ -57,13 +57,13 @@
         <div class="col-md-9">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h4 class="fw-bold m-0">Live 24-Hour Timed Auctions</h4>
-                <span class="badge bg-dark px-3 py-2" id="active-count">@Model.Count() Active Items</span>
+                <span class="badge bg-dark px-3 py-2" id="active-count">@Model.Auctions.Count Active Items</span>
             </div>
 
             <div id="flash" class="alert d-none py-2 small" role="status"></div>
 
             <div class="row g-4" id="listings-container" aria-live="polite">
-                <partial name="_AuctionList" model="Model" />
+                <partial name="_AuctionList" model="Model.Auctions" />
             </div>
         </div>
     </div>

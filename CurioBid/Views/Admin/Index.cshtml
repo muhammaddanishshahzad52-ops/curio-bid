@@ -14,9 +14,14 @@
             <h2 class="fw-bold m-0">System Administration</h2>
             <p class="text-muted m-0">Platform operational workflows, deposit escrow management, and audit logs.</p>
         </div>
-        <a asp-controller="Users" asp-action="Index" class="btn btn-orange fw-bold shadow-sm">
-            <i class="bi bi-people me-1"></i> Manage Users
-        </a>
+        <div class="d-flex gap-2">
+            <a asp-controller="Categories" asp-action="Index" class="btn btn-outline-orange fw-bold shadow-sm">
+                <i class="bi bi-tags me-1"></i> Categories
+            </a>
+            <a asp-controller="Users" asp-action="Index" class="btn btn-orange fw-bold shadow-sm">
+                <i class="bi bi-people me-1"></i> Manage Users
+            </a>
+        </div>
     </div>
 
     <!-- System Metrics -->

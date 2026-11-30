@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace CurioBid.Models
 {
-    // The form used to create or edit a listing
     public class ListingFormViewModel
     {
         public int Id { get; set; }
@@ -15,12 +14,18 @@ namespace CurioBid.Models
         public string Title { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Choose a category.")]
-        public string Category { get; set; } = "Ancient Coins";
+        [Display(Name = "Category")]
+        public int? CategoryId { get; set; }
 
         [Required(ErrorMessage = "Starting price is required.")]
         [Range(typeof(decimal), "10", "1000000", ErrorMessage = "Price must be between $10 and $1,000,000.")]
-        [Display(Name = "Starting / Reserve Price (USD)")]
+        [Display(Name = "Starting Price (USD)")]
         public decimal? StartingPrice { get; set; }
+
+        [Required(ErrorMessage = "Choose how long the auction runs.")]
+        [Range(1, 168, ErrorMessage = "Duration must be between 1 and 168 hours (7 days).")]
+        [Display(Name = "Auction Duration (hours)")]
+        public int? DurationHours { get; set; } = 24;
 
         [Required(ErrorMessage = "Choose the evidence type.")]
         [Display(Name = "Evidence Video Type")]
@@ -40,16 +45,11 @@ namespace CurioBid.Models
         [Display(Name = "Description & Authenticity Details")]
         public string Description { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Please choose a reviewer.")]
-        [Display(Name = "Send to Reviewer")]
-        public string ReviewerId { get; set; } = string.Empty;
-
         // Only used to draw the dropdown, never posted back
         [ValidateNever]
-        public List<SelectListItem> Reviewers { get; set; } = new();
+        public List<SelectListItem> Categories { get; set; } = new();
     }
 
-    // What the reviewer posts when deciding
     public class ReviewDecisionViewModel
     {
         public int ListingId { get; set; }
@@ -61,7 +61,6 @@ namespace CurioBid.Models
         public string? Note { get; set; }
     }
 
-    // The reviewer's dashboard
     public class ReviewerQueueViewModel
     {
         public List<Listing> Pending { get; set; } = new();

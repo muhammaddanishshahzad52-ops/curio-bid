@@ -1,0 +1,41 @@
+﻿@model CategoryRowViewModel
+@{
+    ViewData["Title"] = "Delete Category";
+}
+
+<div class="container my-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card border-danger shadow-sm">
+                <div class="card-header bg-danger text-white py-3">
+                    <h5 class="fw-bold m-0"><i class="bi bi-exclamation-triangle me-2"></i>Delete Category</h5>
+                </div>
+                <div class="card-body p-4">
+                    @if (Model.TotalListings > 0)
+                    {
+                        <div class="alert alert-warning">
+                            <strong>@Model.Name</strong> has @Model.TotalListings listing(s) on record, so it can't be deleted.
+                            Hide it instead to stop new submissions.
+                        </div>
+                    }
+                    else
+                    {
+                        <p>
+                            Permanently delete <strong>@Model.Name</strong>? Its reviewer assignments will be removed.
+                            This cannot be undone.
+                        </p>
+                    }
+                </div>
+                <div class="card-footer bg-white">
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 justify-content-end">
+                        <a asp-action="Index" class="btn btn-secondary">Back</a>
+                        @if (Model.TotalListings == 0)
+                        {
+                            <button type="submit" class="btn btn-danger fw-bold">Yes, Delete</button>
+                        }
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

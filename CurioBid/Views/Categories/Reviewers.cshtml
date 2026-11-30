@@ -1,0 +1,60 @@
+﻿@model CategoryReviewersViewModel
+@{
+    ViewData["Title"] = "Category Reviewers";
+}
+
+<div class="container my-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <a asp-action="Index" class="small text-decoration-none text-muted">
+                <i class="bi bi-arrow-left me-1"></i>Categories
+            </a>
+
+            <div class="card border-0 shadow-sm mt-2">
+                <div class="card-header bg-white py-3">
+                    <h5 class="fw-bold m-0">
+                        <i class="bi bi-people me-2"></i>Reviewers for "@Model.CategoryName"
+                    </h5>
+                </div>
+                <form asp-action="Reviewers" asp-route-id="@Model.CategoryId" method="post">
+                    <div class="card-body p-4">
+                        @if (!Model.Reviewers.Any())
+                        {
+                            <div class="alert alert-warning mb-0">
+                                No accounts have the Reviewer role yet. Create one under
+                                <a asp-controller="Users" asp-action="Create">Manage Users</a>, then come back.
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="text-muted small">
+                                New submissions go to the assigned reviewer with the fewest waiting items.
+                                Suspended reviewers are skipped.
+                            </p>
+
+                            @foreach (var r in Model.Reviewers)
+                            {
+                                <div class="form-check border rounded p-2 ps-5 mb-2">
+                                    <input class="form-check-input" type="checkbox" name="selectedIds"
+                                           value="@r.Id" id="rev-@r.Id" @(r.IsSelected ? "checked" : null) />
+                                    <label class="form-check-label w-100" for="rev-@r.Id">
+                                        <strong>@r.FullName</strong>
+                                        <span class="text-muted small ms-1">@r.Email</span>
+                                        @if (r.IsSuspended)
+                                        {
+                                            <span class="badge bg-danger ms-1">Suspended</span>
+                                        }
+                                    </label>
+                                </div>
+                            }
+                        }
+                    </div>
+                    <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+                        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-warning fw-bold px-4">Save Reviewers</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

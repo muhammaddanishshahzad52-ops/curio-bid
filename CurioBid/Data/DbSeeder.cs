@@ -1,9 +1,10 @@
 ﻿using CurioBid.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace CurioBid.Data
 {
-    public class DBSeeder
+    public static class DbSeeder
     {
         public static readonly string[] Roles = { "User", "Reviewer", "Admin" };
         private static readonly string[] LegacyRoles = { "Buyer", "Seller" };
@@ -12,7 +13,10 @@ namespace CurioBid.Data
         {
             var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+            var db = services.GetRequiredService<ApplicationDbContext>();
             var config = services.GetRequiredService<IConfiguration>();
+
+            // 1. Roles
             foreach (var role in Roles)
             {
                 if (!await roleManager.RoleExistsAsync(role))
@@ -21,6 +25,7 @@ namespace CurioBid.Data
                 }
             }
 
+            // 2. Convert old Buyer/Seller accounts to User, then remove the old roles
             foreach (var legacy in LegacyRoles)
             {
                 if (!await roleManager.RoleExistsAsync(legacy)) continue;
@@ -38,11 +43,39 @@ namespace CurioBid.Data
                 var oldRole = await roleManager.FindByNameAsync(legacy);
                 if (oldRole != null) await roleManager.DeleteAsync(oldRole);
             }
+
+            // 3. Staff accounts
             await CreateUserAsync(userManager, config, "SeedUsers:Admin", "Admin");
             await CreateUserAsync(userManager, config, "SeedUsers:Reviewer", "Reviewer");
 
+            // 4. Starter categories (only when the table is empty)
+            if (!await db.Categories.AnyAsync())
+            {
+                var names = new[] { "Ancient Coins", "Decorative Artifacts", "Relics & Jewelry" };
+                db.Categories.AddRange(names.Select(n => new Category { Name = n }));
+                await db.SaveChangesAsync();
+
+                var reviewerEmail = config["SeedUsers:Reviewer:Email"];
+                if (!string.IsNullOrWhiteSpace(reviewerEmail))
+                {
+                    var reviewer = await userManager.FindByEmailAsync(reviewerEmail);
+                    if (reviewer != null)
+                    {
+                        foreach (var c in await db.Categories.ToListAsync())
+                        {
+                            db.ReviewerCategories.Add(new ReviewerCategory
+                            {
+                                CategoryId = c.Id,
+                                ReviewerId = reviewer.Id
+                            });
+                        }
+                        await db.SaveChangesAsync();
+                    }
+                }
+            }
         }
-    private static async Task CreateUserAsync(
+
+        private static async Task CreateUserAsync(
             UserManager<ApplicationUser> userManager,
             IConfiguration config,
             string section,
@@ -52,9 +85,7 @@ namespace CurioBid.Data
             var password = config[$"{section}:Password"];
             var fullName = config[$"{section}:FullName"] ?? role;
 
-            // No config means no seeded user (the roles above still exist)
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
-
             if (await userManager.FindByEmailAsync(email) != null) return;
 
             var user = new ApplicationUser

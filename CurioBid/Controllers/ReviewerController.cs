@@ -19,15 +19,15 @@ namespace CurioBid.Controllers
             _userManager = userManager;
         }
 
-        // ---------- MY QUEUE ----------
-
         [HttpGet]
         public async Task<IActionResult> Index()
         {
             var me = _userManager.GetUserId(User);
 
-            // Only listings that were sent to THIS reviewer
-            var mine = _db.Listings.Include(l => l.Seller).Where(l => l.ReviewerId == me);
+            var mine = _db.Listings
+                .Include(l => l.Seller)
+                .Include(l => l.Category)
+                .Where(l => l.ReviewerId == me);
 
             var model = new ReviewerQueueViewModel
             {
@@ -46,13 +46,10 @@ namespace CurioBid.Controllers
             return View(model);
         }
 
-        // ---------- REVIEW ONE LISTING ----------
-
         [HttpGet]
         public async Task<IActionResult> Review(int id)
         {
-            var (listing, isForbidden) = await FindListingForCurrentReviewerAsync(id);
-            if (isForbidden) return Forbid();
+            var listing = await FindMyListingAsync(id);
             if (listing == null) return NotFound();
 
             if (listing.Status != ListingStatus.Pending)
@@ -68,8 +65,7 @@ namespace CurioBid.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Review(ReviewDecisionViewModel model)
         {
-            var (listing, isForbidden) = await FindListingForCurrentReviewerAsync(model.ListingId);
-            if (isForbidden) return Forbid();
+            var listing = await FindMyListingAsync(model.ListingId);
             if (listing == null) return NotFound();
 
             if (listing.Status != ListingStatus.Pending)
@@ -90,7 +86,7 @@ namespace CurioBid.Controllers
             {
                 case "approve":
                     listing.Status = ListingStatus.Approved;
-                    listing.AuctionEndsAt = DateTime.UtcNow.AddHours(24);
+                    listing.AuctionEndsAt = DateTime.UtcNow.AddHours(listing.DurationHours);
                     break;
 
                 case "reject":
@@ -123,26 +119,14 @@ namespace CurioBid.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // ---------- helper ----------
-
-        private async Task<(Listing? Listing, bool IsForbidden)> FindListingForCurrentReviewerAsync(int id)
+        private async Task<Listing?> FindMyListingAsync(int id)
         {
-            var listing = await _db.Listings
-                .Include(l => l.Seller)
-                .FirstOrDefaultAsync(l => l.Id == id);
-
-            if (listing == null)
-            {
-                return (null, false);
-            }
-
             var me = _userManager.GetUserId(User);
-            if (listing.ReviewerId != me)
-            {
-                return (null, true);
-            }
 
-            return (listing, false);
+            return await _db.Listings
+                .Include(l => l.Seller)
+                .Include(l => l.Category)
+                .FirstOrDefaultAsync(l => l.Id == id && l.ReviewerId == me);
         }
     }
 }

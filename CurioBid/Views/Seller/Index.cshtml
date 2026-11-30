@@ -79,8 +79,8 @@
                     {
                         <tr>
                             <td class="fw-semibold">@l.Title</td>
-                            <td>@l.Category</td>
-                            <td class="small">@l.Reviewer?.FullName</td>
+                            <td>@l.Category.Name</td>
+                            <td class="small">@(l.Reviewer?.FullName ?? "Unassigned")</td>
                             <td>$@(l.StartingPrice.ToString("N2"))</td>
                             <td>@(l.CurrentBid > 0 ? "$" + l.CurrentBid.ToString("N2") : "—")</td>
                             <td><partial name="_StatusBadge" model="l.Status" /></td>

@@ -8,18 +8,38 @@
         <input asp-for="Title" class="form-control" placeholder="e.g. Byzantine Gold Solidus Coin" />
         <span asp-validation-for="Title" class="text-danger small"></span>
     </div>
+
     <div class="col-md-4">
-        <label asp-for="Category" class="form-label fw-semibold"></label>
-        <select asp-for="Category" asp-items="ListingOptions.CategoryItems" class="form-select"></select>
-        <span asp-validation-for="Category" class="text-danger small"></span>
+        <label asp-for="CategoryId" class="form-label fw-semibold"></label>
+        @if (Model.Categories.Count == 0)
+        {
+            <div class="alert alert-warning py-2 small mb-0">
+                No categories are open for submissions right now. Please try again later.
+            </div>
+        }
+        else
+        {
+            <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
+                <option value="">-- Select category --</option>
+            </select>
+        }
+        <span asp-validation-for="CategoryId" class="text-danger small"></span>
     </div>
 
-    <div class="col-md-6">
+    <div class="col-md-4">
         <label asp-for="StartingPrice" class="form-label fw-semibold"></label>
         <input asp-for="StartingPrice" type="number" step="0.01" class="form-control" placeholder="250" />
         <span asp-validation-for="StartingPrice" class="text-danger small"></span>
     </div>
-    <div class="col-md-6">
+
+    <div class="col-md-4">
+        <label asp-for="DurationHours" class="form-label fw-semibold"></label>
+        <input asp-for="DurationHours" type="number" min="1" max="168" class="form-control" />
+        <div class="form-text">Starts when the reviewer approves (1 to 168 hours).</div>
+        <span asp-validation-for="DurationHours" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4">
         <label asp-for="EvidenceType" class="form-label fw-semibold"></label>
         <select asp-for="EvidenceType" asp-items="ListingOptions.EvidenceTypeItems" class="form-select">
             <option value="">-- Select evidence type --</option>
@@ -48,19 +68,9 @@
     </div>
 
     <div class="col-12">
-        <label asp-for="ReviewerId" class="form-label fw-semibold"></label>
-        @if (Model.Reviewers.Count == 0)
-        {
-            <div class="alert alert-warning py-2 small mb-0">
-                No reviewers are available right now. Please try again later.
-            </div>
-        }
-        else
-        {
-            <select asp-for="ReviewerId" asp-items="Model.Reviewers" class="form-select">
-                <option value="">-- Select a reviewer --</option>
-            </select>
-        }
-        <span asp-validation-for="ReviewerId" class="text-danger small"></span>
+        <div class="alert alert-info py-2 small mb-0">
+            <i class="bi bi-info-circle me-1"></i>
+            A reviewer for the chosen category is assigned to your item automatically.
+        </div>
     </div>
 </div>
