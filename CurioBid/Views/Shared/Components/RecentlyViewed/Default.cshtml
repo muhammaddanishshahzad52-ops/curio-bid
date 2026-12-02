@@ -1,0 +1,28 @@
+﻿@model List<RecentItemViewModel>
+
+<div class="card shadow-sm border-0 mt-3">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-2"></i>Recently viewed</h6>
+        @foreach (var i in Model)
+        {
+            <a asp-controller="Auctions" asp-action="Details" asp-route-id="@i.Id"
+               class="d-flex align-items-center text-decoration-none text-dark mb-2">
+                @if (!string.IsNullOrWhiteSpace(i.ImageUrl))
+                {
+                    <img src="@i.ImageUrl" alt="" class="rounded me-2" style="width: 44px; height: 44px; object-fit: cover;" />
+                }
+                else
+                {
+                    <div class="bg-secondary-subtle rounded me-2 d-flex align-items-center justify-content-center"
+                         style="width: 44px; height: 44px;">
+                        <i class="bi bi-image text-secondary"></i>
+                    </div>
+                }
+                <div class="small">
+                    <div class="fw-semibold text-truncate" style="max-width: 140px;">@i.Title</div>
+                    <div class="text-success">$@i.Price.ToString("N2")</div>
+                </div>
+            </a>
+        }
+    </div>
+</div>

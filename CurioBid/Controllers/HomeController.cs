@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using CurioBid.Data;
 using CurioBid.Models;
+using CurioBid.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,40 +11,35 @@ namespace CurioBid.Controllers
     public class HomeController : Controller
     {
         private readonly ApplicationDbContext _db;
+        private readonly ICategoryCache _categoryCache;
 
-        public HomeController(ApplicationDbContext db)
+        public HomeController(ApplicationDbContext db, ICategoryCache categoryCache)
         {
             _db = db;
+            _categoryCache = categoryCache;
         }
 
         [HttpGet]
         public async Task<IActionResult> Index()
         {
-            var now = DateTime.UtcNow;
-            var nowOffset = DateTimeOffset.UtcNow;
-
-            var filterCategories = await _db.Categories
-                .AsNoTracking()
-                .Where(c =>
-                    (c.IsActive && c.ReviewerLinks.Any(r => r.Reviewer!.LockoutEnd == null || r.Reviewer.LockoutEnd <= nowOffset))
-                    || c.Listings.Any(l => l.Status == ListingStatus.Approved && l.AuctionEndsAt > now))
-                .OrderBy(c => c.Name)
-                .ToListAsync();
-
             var model = new HomeIndexViewModel
             {
                 Auctions = await GetAuctionsAsync(null),
-                FilterCategories = filterCategories
+                FilterCategories = await _categoryCache.GetFilterCategoriesAsync()   // served from memory
             };
 
             return View(model);
         }
 
-        // AJAX endpoint: returns only the list HTML
         [HttpGet]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> Filter(int[]? categories)
         {
+            if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
             var auctions = await GetAuctionsAsync(categories ?? Array.Empty<int>());
             return PartialView("_AuctionList", auctions);
         }
@@ -61,7 +57,7 @@ namespace CurioBid.Controllers
 
             var query = _db.Listings
                 .AsNoTracking()
-                .Where(l => l.Status == ListingStatus.Approved && l.AuctionEndsAt > now);
+                .Where(l => l.Status == ListingStatus.Approved && !l.IsClosed && l.AuctionEndsAt > now);
 
             if (categories != null)
             {

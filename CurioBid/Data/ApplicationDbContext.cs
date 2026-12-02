@@ -15,6 +15,9 @@ namespace CurioBid.Data
         public DbSet<Bid> Bids => Set<Bid>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<ReviewerCategory> ReviewerCategories => Set<ReviewerCategory>();
+        public DbSet<Notification> Notifications => Set<Notification>();
+        public DbSet<Conversation> Conversations => Set<Conversation>();
+        public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -34,7 +37,6 @@ namespace CurioBid.Data
                     .HasForeignKey(rc => rc.CategoryId)
                     .OnDelete(DeleteBehavior.Cascade);
 
-                // Deleting a reviewer account removes their category links
                 e.HasOne(rc => rc.Reviewer).WithMany()
                     .HasForeignKey(rc => rc.ReviewerId)
                     .OnDelete(DeleteBehavior.Cascade);
@@ -46,7 +48,6 @@ namespace CurioBid.Data
                 e.Property(l => l.CurrentBid).HasPrecision(18, 2);
                 e.Property(l => l.Status).HasConversion<string>().HasMaxLength(20);
 
-                // A category with listings can't be deleted (hide it instead)
                 e.HasOne(l => l.Category).WithMany(c => c.Listings)
                     .HasForeignKey(l => l.CategoryId)
                     .OnDelete(DeleteBehavior.Restrict);
@@ -55,7 +56,6 @@ namespace CurioBid.Data
                     .HasForeignKey(l => l.SellerId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                // If a reviewer account is deleted, old listings keep existing with ReviewerId = null
                 e.HasOne(l => l.Reviewer).WithMany()
                     .HasForeignKey(l => l.ReviewerId)
                     .OnDelete(DeleteBehavior.SetNull);
@@ -65,7 +65,7 @@ namespace CurioBid.Data
                     .OnDelete(DeleteBehavior.Restrict);
 
                 e.HasIndex(l => new { l.ReviewerId, l.Status });
-                e.HasIndex(l => new { l.Status, l.AuctionEndsAt });
+                e.HasIndex(l => new { l.Status, l.IsClosed, l.AuctionEndsAt });
             });
 
             builder.Entity<Bid>(e =>
@@ -81,6 +81,52 @@ namespace CurioBid.Data
                     .OnDelete(DeleteBehavior.Restrict);
 
                 e.HasIndex(b => new { b.ListingId, b.Amount });
+            });
+
+            builder.Entity<Notification>(e =>
+            {
+                e.Property(n => n.Type).HasConversion<string>().HasMaxLength(30);
+                e.Property(n => n.Title).HasMaxLength(150).IsRequired();
+                e.Property(n => n.Message).HasMaxLength(500).IsRequired();
+                e.Property(n => n.LinkUrl).HasMaxLength(200);
+
+                e.HasOne(n => n.User).WithMany()
+                    .HasForeignKey(n => n.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt });
+            });
+
+            builder.Entity<Conversation>(e =>
+            {
+                e.HasIndex(c => c.ListingId).IsUnique();   // one chat per auction
+
+                e.HasOne(c => c.Listing).WithMany()
+                    .HasForeignKey(c => c.ListingId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasOne(c => c.Seller).WithMany()
+                    .HasForeignKey(c => c.SellerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasOne(c => c.Buyer).WithMany()
+                    .HasForeignKey(c => c.BuyerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            builder.Entity<ChatMessage>(e =>
+            {
+                e.Property(m => m.Text).HasMaxLength(1000).IsRequired();
+
+                e.HasOne(m => m.Conversation).WithMany(c => c.Messages)
+                    .HasForeignKey(m => m.ConversationId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasOne(m => m.Sender).WithMany()
+                    .HasForeignKey(m => m.SenderId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasIndex(m => new { m.ConversationId, m.SentAt });
             });
         }
     }

@@ -1,5 +1,6 @@
 ﻿using CurioBid.Data;
 using CurioBid.Models;
+using CurioBid.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,11 +13,12 @@ namespace CurioBid.Controllers
     {
         private readonly ApplicationDbContext _db;
         private readonly UserManager<ApplicationUser> _userManager;
-
-        public CategoriesController(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+        private readonly ICategoryCache _categoryCache;
+        public CategoriesController(ApplicationDbContext db, UserManager<ApplicationUser> userManager, ICategoryCache categoryCache)
         {
             _db = db;
             _userManager = userManager;
+            _categoryCache = categoryCache;
         }
 
         // ---------- LIST ----------
@@ -48,6 +50,7 @@ namespace CurioBid.Controllers
 
             _db.Categories.Add(new Category { Name = name });
             await _db.SaveChangesAsync();
+            _categoryCache.Invalidate();
 
             TempData["Success"] = $"Category \"{name}\" was created. Assign at least one reviewer so sellers can use it.";
             return RedirectToAction(nameof(Index));
@@ -82,6 +85,7 @@ namespace CurioBid.Controllers
 
             category.Name = name;
             await _db.SaveChangesAsync();
+            _categoryCache.Invalidate();
 
             TempData["Success"] = "Category renamed.";
             return RedirectToAction(nameof(Index));
@@ -98,6 +102,7 @@ namespace CurioBid.Controllers
 
             category.IsActive = !category.IsActive;
             await _db.SaveChangesAsync();
+            _categoryCache.Invalidate();
 
             TempData["Success"] = category.IsActive
                 ? $"\"{category.Name}\" is visible to sellers again."
@@ -177,6 +182,7 @@ namespace CurioBid.Controllers
             }
 
             await _db.SaveChangesAsync();
+            _categoryCache.Invalidate();
 
             if (wanted.Count == 0 && category.IsActive)
             {
@@ -216,6 +222,7 @@ namespace CurioBid.Controllers
 
             _db.Categories.Remove(category);   // its reviewer links are removed with it
             await _db.SaveChangesAsync();
+            _categoryCache.Invalidate();
 
             TempData["Success"] = $"Category \"{category.Name}\" was deleted.";
             return RedirectToAction(nameof(Index));

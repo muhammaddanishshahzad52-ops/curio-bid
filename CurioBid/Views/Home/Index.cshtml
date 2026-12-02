@@ -51,12 +51,13 @@
                     </div>
                 </div>
             </div>
+            @await Component.InvokeAsync("RecentlyViewed")
         </div>
 
         <!-- Listings -->
         <div class="col-md-9">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h4 class="fw-bold m-0">Live 24-Hour Timed Auctions</h4>
+                <h4 class="fw-bold m-0">Live Timed Auctions</h4>
                 <span class="badge bg-dark px-3 py-2" id="active-count">@Model.Auctions.Count Active Items</span>
             </div>
 
@@ -69,89 +70,35 @@
     </div>
 </div>
 
-<!-- Bid Modal -->
-<div class="modal fade" id="bidModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title fw-bold" id="modalTitle">Place Your Bid</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p id="modalItemDetails" class="text-muted small"></p>
-                <div id="bidError" class="alert alert-danger py-2 small d-none" role="alert"></div>
-                <div class="mb-3">
-                    <label class="form-label fw-bold" for="bidInput">Your Bid Amount (USD)</label>
-                    <input type="number" class="form-control" id="bidInput" step="0.01" />
-                    <div class="form-text">
-                        Bids must be at least $@(AuctionRules.MinIncrement.ToString("N0")) above the current high bid.
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-warning fw-bold" id="confirmBidBtn">Confirm Bid</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-@* Renders a hidden field with the antiforgery token for the JavaScript below to send back *@
-@Html.AntiForgeryToken()
-
 @section Scripts {
     <script>
         const filterUrl = '@Url.Action("Filter", "Home")';
-        const bidUrl = '@Url.Action("Place", "Bids")';
-        const loginUrl = '@Url.Action("Login", "Account")';
 
         const container = document.getElementById('listings-container');
         const countBadge = document.getElementById('active-count');
-        const modalEl = document.getElementById('bidModal');
-        const bidModal = new bootstrap.Modal(modalEl);
-        const bidInput = document.getElementById('bidInput');
-        const bidError = document.getElementById('bidError');
-        const confirmBtn = document.getElementById('confirmBidBtn');
-        const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
 
-        let activeBid = null;   // { id, title, min } of the auction in the modal
-
-        // ---------- helpers ----------
         function pad(n) { return String(n).padStart(2, '0'); }
 
         function formatRemaining(ms) {
             if (ms <= 0) return 'Ended';
-            const total = Math.floor(ms / 1000);
-            const h = Math.floor(total / 3600);
-            const m = Math.floor((total % 3600) / 60);
-            const s = total % 60;
-            return `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+            const t = Math.floor(ms / 1000);
+            return `${pad(Math.floor(t / 3600))}h ${pad(Math.floor((t % 3600) / 60))}m ${pad(t % 60)}s`;
         }
 
         function tick() {
             document.querySelectorAll('.countdown').forEach(el => {
-                const ms = new Date(el.dataset.end).getTime() - Date.now();
-                el.textContent = formatRemaining(ms);
-                if (ms <= 0) {
-                    const btn = el.closest('.card').querySelector('.bid-btn');
-                    if (btn) btn.disabled = true;
-                }
+                el.textContent = formatRemaining(new Date(el.dataset.end).getTime() - Date.now());
             });
         }
 
         function showFlash(message, type) {
             const box = document.getElementById('flash');
             box.className = `alert alert-${type} py-2 small`;
-            box.textContent = message;   // textContent, never innerHTML, for text we didn't write
+            box.textContent = message;
             setTimeout(() => box.classList.add('d-none'), 6000);
         }
 
-        function showBidError(message) {
-            bidError.textContent = message;
-            bidError.classList.remove('d-none');
-        }
-
-        // ---------- AJAX: load the (filtered) list ----------
+        // ---------- AJAX: swap only the list ----------
         async function loadList(quiet) {
             const params = new URLSearchParams();
             document.querySelectorAll('.filter-check:checked').forEach(c => params.append('categories', c.value));
@@ -163,7 +110,10 @@
                 });
                 if (!res.ok) throw new Error('Request failed');
 
-                container.innerHTML = await res.text();   // this HTML comes from our own server
+                const html = await res.text();
+                if (/<html|<!doctype/i.test(html)) throw new Error('A whole page came back');
+
+                container.innerHTML = html;
 
                 const meta = container.querySelector('#list-meta');
                 countBadge.textContent = `${meta ? meta.dataset.count : 0} Active Items`;
@@ -178,79 +128,8 @@
         document.querySelectorAll('.filter-check').forEach(chk =>
             chk.addEventListener('change', () => loadList(false)));
 
-        // ---------- open the bid modal ----------
-        // The list is replaced on every refresh, so listen on the container
-        // (event delegation) instead of on each button
-        container.addEventListener('click', (e) => {
-            const btn = e.target.closest('.bid-btn');
-            if (!btn) return;
-
-            activeBid = {
-                id: btn.dataset.id,
-                title: btn.dataset.title,
-                min: parseFloat(btn.dataset.min)
-            };
-
-            const price = parseFloat(btn.dataset.price);
-            const label = btn.dataset.hasBids === '1' ? 'Current high bid' : 'Starting bid';
-
-            document.getElementById('modalTitle').textContent = `Bid on ${activeBid.title}`;
-            document.getElementById('modalItemDetails').textContent =
-                `${label}: $${price.toFixed(2)}. Minimum bid: $${activeBid.min.toFixed(2)}.`;
-
-            bidInput.value = activeBid.min.toFixed(2);
-            bidInput.min = activeBid.min;
-            bidError.classList.add('d-none');
-            bidModal.show();
-        });
-
-        // ---------- AJAX: place the bid ----------
-        confirmBtn.addEventListener('click', async () => {
-            if (!activeBid) return;
-
-            const amount = parseFloat(bidInput.value);
-            if (isNaN(amount) || amount < activeBid.min) {
-                showBidError(`Your bid must be at least $${activeBid.min.toFixed(2)}.`);
-                return;
-            }
-
-            confirmBtn.disabled = true;
-            try {
-                const res = await fetch(bidUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': tokenInput.value,
-                        'X-Requested-With': 'XMLHttpRequest'   // makes the server answer 401, not a login-page redirect
-                    },
-                    body: JSON.stringify({ listingId: Number(activeBid.id), amount: amount })
-                });
-
-                if (res.status === 401) { window.location.href = loginUrl; return; }
-                if (res.status === 403) { showBidError('Your account cannot place bids.'); return; }
-
-                const data = await res.json().catch(() => null);
-
-                if (res.ok && data && data.ok) {
-                    bidModal.hide();
-                    await loadList(true);
-                    showFlash(data.message, 'success');
-                } else {
-                    showBidError(data && data.message ? data.message : 'Something went wrong. Please try again.');
-                    if (res.status === 409 || res.status === 404) await loadList(true);   // price changed or auction gone
-                }
-            } catch (err) {
-                showBidError('Network error. Please try again.');
-            } finally {
-                confirmBtn.disabled = false;
-            }
-        });
-
-        // ---------- live feel ----------
         setInterval(tick, 1000);
-        setInterval(() => {
-            if (!document.querySelector('.modal.show')) loadList(true);   // refresh prices every 30s
-        }, 30000);
+        setInterval(() => loadList(true), 30000);   // quietly refresh prices every 30 seconds
 
         tick();
     </script>

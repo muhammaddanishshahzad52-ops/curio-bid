@@ -1,0 +1,40 @@
+﻿@model IEnumerable<ChatListItemViewModel>
+@{
+    ViewData["Title"] = "Messages";
+}
+
+<div class="container my-5">
+    <h2 class="fw-bold m-0">Messages</h2>
+    <p class="text-muted">A chat opens automatically between the seller and the winner when an auction ends.</p>
+
+    <partial name="_Alerts" />
+
+    @if (!Model.Any())
+    {
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-chat-square-dots display-4 d-block mb-2"></i>
+            No conversations yet. They appear when you win an auction or sell an item.
+        </div>
+    }
+    else
+    {
+        <div class="list-group shadow-sm">
+            @foreach (var c in Model)
+            {
+                <a asp-action="Room" asp-route-id="@c.ConversationId"
+                   class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">@c.ListingTitle</div>
+                        <div class="small text-muted">
+                            @(c.IAmSeller ? "Buyer" : "Seller"): @c.OtherName
+                        </div>
+                        <div class="small text-truncate" style="max-width: 460px;">
+                            @(string.IsNullOrEmpty(c.LastText) ? "No messages yet. Say hello." : c.LastText)
+                        </div>
+                    </div>
+                    <small class="text-muted">@c.SortAt.ToString("yyyy-MM-dd HH:mm")</small>
+                </a>
+            }
+        </div>
+    }
+</div>

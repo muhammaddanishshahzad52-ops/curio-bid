@@ -17,17 +17,10 @@
                 <span class="badge @(ViewData["BadgeClass"] ?? "bg-secondary") font-monospace fs-6 ms-1">@ViewData["RoleLabel"]</span>
             </a>
             <div class="ms-auto d-flex gap-2 align-items-center">
-                <span class="text-light small d-none d-md-inline">
-                    <i class="bi bi-person-circle me-1"></i>@User.Identity?.Name
-                </span>
                 <a asp-controller="Home" asp-action="Index" class="btn btn-outline-light btn-sm">
                     <i class="bi bi-eye me-1"></i>Public View
                 </a>
-                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                    <button type="submit" class="btn btn-outline-danger btn-sm">
-                        <i class="bi bi-box-arrow-right me-1"></i>Logout
-                    </button>
-                </form>
+                <partial name="_UserMenu" />
             </div>
         </div>
     </nav>
@@ -35,6 +28,10 @@
     @RenderBody()
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <partial name="_NotificationClient" />
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

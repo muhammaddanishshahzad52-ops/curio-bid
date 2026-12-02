@@ -49,5 +49,7 @@ namespace CurioBid.Models
 
         [Timestamp]
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+        public bool IsClosed { get; set; }
+        public DateTime? ClosedAt { get; set; }
     }
 }

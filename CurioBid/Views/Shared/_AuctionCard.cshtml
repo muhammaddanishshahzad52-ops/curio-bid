@@ -1,9 +1,5 @@
 ﻿@model AuctionCardViewModel
 @{
-    var isUser = User.IsInRole("User");
-    var loggedIn = User.Identity?.IsAuthenticated == true;
-    var inv = System.Globalization.CultureInfo.InvariantCulture;
-
     // "o" format + UTC kind gives "...Z", so the browser reads it as UTC, not local time
     var endIso = DateTime.SpecifyKind(Model.EndsAt, DateTimeKind.Utc).ToString("o");
 
@@ -18,20 +14,25 @@
             <i class="bi bi-clock me-1"></i><span class="countdown" data-end="@endIso">…</span>
         </span>
 
-        @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
-        {
-            <img src="@Model.ImageUrl" class="card-img-top" alt="@Model.Title" style="height: 220px; object-fit: cover;" />
-        }
-        else
-        {
-            <div class="bg-secondary-subtle d-flex align-items-center justify-content-center" style="height: 220px;">
-                <i class="bi bi-image text-secondary display-4"></i>
-            </div>
-        }
+        <a asp-controller="Auctions" asp-action="Details" asp-route-id="@Model.Id">
+            @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+            {
+                <img src="@Model.ImageUrl" class="card-img-top" alt="@Model.Title" style="height: 220px; object-fit: cover;" />
+            }
+            else
+            {
+                <div class="bg-secondary-subtle d-flex align-items-center justify-content-center" style="height: 220px;">
+                    <i class="bi bi-image text-secondary display-4"></i>
+                </div>
+            }
+        </a>
 
         <div class="card-body d-flex flex-column">
             <span class="badge bg-secondary align-self-start mb-2">@Model.Category</span>
-            <h6 class="card-title fw-bold">@Model.Title</h6>
+            <h6 class="card-title fw-bold">
+                <a asp-controller="Auctions" asp-action="Details" asp-route-id="@Model.Id"
+                   class="text-decoration-none text-dark">@Model.Title</a>
+            </h6>
             <p class="card-text small text-muted mb-2">@shortDescription</p>
 
             <div class="mt-auto">
@@ -44,27 +45,14 @@
                         <strong class="text-success fs-5">$@Model.DisplayPrice.ToString("N2")</strong>
                     </div>
 
-                    @if (!loggedIn)
-                    {
-                        <a asp-controller="Account" asp-action="Login" class="btn btn-outline-warning btn-sm fw-bold">
-                            Log in to bid
-                        </a>
-                    }
-                    else if (isUser && Model.IsOwn)
-                    {
-                        <span class="badge bg-light text-muted border">Your listing</span>
-                    }
-                    else if (isUser)
-                    {
-                        <button type="button" class="btn btn-warning btn-sm fw-bold px-3 bid-btn"
-                                data-id="@Model.Id"
-                                data-title="@Model.Title"
-                                data-price="@Model.DisplayPrice.ToString("0.00", inv)"
-                                data-min="@Model.MinimumNextBid.ToString("0.00", inv)"
-                                data-has-bids="@(Model.BidCount > 0 ? "1" : "0")">
-                            Bid Now
-                        </button>
-                    }
+                    <div class="text-end">
+                        @if (Model.IsOwn)
+                        {
+                            <span class="badge bg-light text-muted border d-block mb-1">Your listing</span>
+                        }
+                        <a asp-controller="Auctions" asp-action="Details" asp-route-id="@Model.Id"
+                           class="btn btn-warning btn-sm fw-bold px-3">View &amp; Bid</a>
+                    </div>
                 </div>
             </div>
         </div>

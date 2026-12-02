@@ -1,0 +1,244 @@
+﻿@model AuctionDetailsViewModel
+@{
+    ViewData["Title"] = Model.Title;
+
+    var loggedIn = User.Identity?.IsAuthenticated == true;
+    var isUser = User.IsInRole("User");
+    var canBid = loggedIn && isUser && !Model.IsOwn;
+}
+
+<div class="container my-5">
+    <a asp-controller="Home" asp-action="Index" class="small text-decoration-none text-muted">
+        <i class="bi bi-arrow-left me-1"></i>All auctions
+    </a>
+
+    <div class="row g-4 mt-1">
+        <!-- Left: the coin -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm">
+                @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+                {
+                    <img src="@Model.ImageUrl" class="card-img-top" alt="@Model.Title"
+                         style="max-height: 460px; object-fit: contain; background: #f1f1f1;" />
+                }
+                else
+                {
+                    <div class="bg-secondary-subtle d-flex align-items-center justify-content-center" style="height: 320px;">
+                        <i class="bi bi-image text-secondary display-1"></i>
+                    </div>
+                }
+
+                <div class="card-body p-4">
+                    <span class="badge bg-secondary mb-2">@Model.CategoryName</span>
+                    <h2 class="fw-bold">@Model.Title</h2>
+
+                    <p class="text-muted small mb-3">
+                        <i class="bi bi-person me-1"></i>Sold by @Model.SellerName
+                        · listed @Model.ListedAt.ToString("yyyy-MM-dd") UTC
+                        · @Model.DurationHours-hour auction
+                    </p>
+
+                    <h6 class="fw-bold">Description &amp; authenticity details</h6>
+                    <p style="white-space: pre-line;">@Model.Description</p>
+
+                    <hr />
+
+                    <h6 class="fw-bold"><i class="bi bi-shield-check text-success me-1"></i>Verified evidence</h6>
+                    <p class="mb-2">@Model.EvidenceType</p>
+                    <a href="@Model.VideoUrl" target="_blank" rel="noopener noreferrer"
+                       class="btn btn-outline-dark btn-sm">
+                        <i class="bi bi-play-circle me-1"></i>Watch video proof
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: the live bid panel -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm sticky-top" style="top: 80px;">
+                <div class="card-body p-4">
+
+                    <div id="bid-panel">
+                        <partial name="_BidPanel" model="Model.Panel" />
+                    </div>
+
+                    <hr />
+
+                    <div id="flash" class="alert d-none py-2 small" role="status"></div>
+
+                    @if (canBid)
+                    {
+                        <div id="bidError" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+                        <div id="bid-form">
+                            <label class="form-label fw-bold" for="bidInput">Your bid (USD)</label>
+                            <div class="input-group mb-2">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" id="bidInput" step="0.01" />
+                                <button type="button" class="btn btn-warning fw-bold px-4" id="confirmBidBtn">Place Bid</button>
+                            </div>
+                            <div class="form-text">
+                                Bids must be at least $@(AuctionRules.MinIncrement.ToString("N0")) above the current high bid.
+                            </div>
+                        </div>
+                    }
+                    else if (!loggedIn)
+                    {
+                        <a asp-controller="Account" asp-action="Login"
+                           asp-route-returnUrl="@Context.Request.Path"
+                           class="btn btn-warning fw-bold w-100">Log in to bid</a>
+                        <div class="text-center small text-muted mt-2">
+                            No account? <a asp-controller="Account" asp-action="Signup">Sign up</a>
+                        </div>
+                    }
+                    else if (Model.IsOwn)
+                    {
+                        <div class="alert alert-light border small mb-0">
+                            <i class="bi bi-info-circle me-1"></i>This is your own listing, so you can't bid on it.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-light border small mb-0">
+                            <i class="bi bi-info-circle me-1"></i>Staff accounts can't place bids.
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+    <script>
+        const panelUrl = '@Url.Action("BidPanel", "Auctions", new { id = Model.Id })';
+        const bidUrl = '@Url.Action("Place", "Bids")';
+        const loginUrl = '@Url.Action("Login", "Account")';
+        const listingId = @Model.Id;
+
+        const panel = document.getElementById('bid-panel');
+        const bidInput = document.getElementById('bidInput');            // null when the user can't bid
+        const confirmBtn = document.getElementById('confirmBidBtn');
+        const bidError = document.getElementById('bidError');
+        const flash = document.getElementById('flash');
+        const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+
+        function pad(n) { return String(n).padStart(2, '0'); }
+
+        function formatRemaining(ms) {
+            if (ms <= 0) return 'Ended';
+            const t = Math.floor(ms / 1000);
+            return `${pad(Math.floor(t / 3600))}h ${pad(Math.floor((t % 3600) / 60))}m ${pad(t % 60)}s`;
+        }
+
+        function tick() {
+            document.querySelectorAll('.countdown').forEach(el => {
+                el.textContent = formatRemaining(new Date(el.dataset.end).getTime() - Date.now());
+            });
+        }
+
+        function showFlash(message, type) {
+            flash.className = `alert alert-${type} py-2 small`;
+            flash.textContent = message;
+            setTimeout(() => flash.classList.add('d-none'), 6000);
+        }
+
+        function showBidError(message) {
+            bidError.textContent = message;
+            bidError.classList.remove('d-none');
+        }
+
+        // Read the numbers the server put in the hidden marker and update the form
+        function syncForm() {
+            if (!bidInput) return;
+
+            const meta = panel.querySelector('#panel-meta');
+            if (!meta) return;
+
+            const min = parseFloat(meta.dataset.min);
+            const ended = meta.dataset.ended === '1';
+
+            bidInput.min = min;
+            bidInput.placeholder = min.toFixed(2);
+
+            const current = parseFloat(bidInput.value);
+            if (isNaN(current) || current < min) bidInput.value = min.toFixed(2);
+
+            bidInput.disabled = ended;
+            confirmBtn.disabled = ended;
+        }
+
+        // ---------- AJAX: reload just the panel ----------
+        async function refreshPanel() {
+            try {
+                const res = await fetch(panelUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok) return;
+
+                const html = await res.text();
+                if (/<html|<!doctype/i.test(html)) return;   // a whole page came back: don't paste it in
+
+                panel.innerHTML = html;
+                tick();
+                syncForm();
+            } catch (err) { /* ignore: the next refresh will try again */ }
+        }
+
+        // ---------- AJAX: place the bid ----------
+        if (confirmBtn) {
+            confirmBtn.addEventListener('click', async () => {
+                const amount = parseFloat(bidInput.value);
+                const meta = panel.querySelector('#panel-meta');
+                const min = meta ? parseFloat(meta.dataset.min) : 0;
+
+                if (isNaN(amount) || amount < min) {
+                    showBidError(`Your bid must be at least $${min.toFixed(2)}.`);
+                    return;
+                }
+
+                bidError.classList.add('d-none');
+                confirmBtn.disabled = true;
+
+                try {
+                    const res = await fetch(bidUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': tokenInput.value,
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify({ listingId: listingId, amount: amount })
+                    });
+
+                    if (res.status === 401) { window.location.href = loginUrl; return; }
+                    if (res.status === 403) { showBidError('Your account cannot place bids.'); return; }
+
+                    const data = await res.json().catch(() => null);
+
+                    if (res.ok && data && data.ok) {
+                        bidInput.value = '';
+                        await refreshPanel();
+                        showFlash(data.message, 'success');
+                    } else {
+                        showBidError(data && data.message ? data.message : 'Something went wrong. Please try again.');
+                        if (res.status === 409 || res.status === 404) await refreshPanel();
+                    }
+                } catch (err) {
+                    showBidError('Network error. Please try again.');
+                } finally {
+                    confirmBtn.disabled = false;
+                    syncForm();
+                }
+            });
+        }
+
+        setInterval(tick, 1000);
+        setInterval(() => {
+            if (document.activeElement !== bidInput) refreshPanel();   // never disturb someone who is typing
+        }, 10000);
+
+        tick();
+        syncForm();
+    </script>
+}

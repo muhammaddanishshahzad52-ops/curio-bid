@@ -1,0 +1,127 @@
+﻿@model ChatRoomViewModel
+@{
+    ViewData["Title"] = "Chat: " + Model.ListingTitle;
+}
+
+<div class="container my-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <a asp-action="Index" class="small text-decoration-none text-muted">
+                <i class="bi bi-arrow-left me-1"></i>All messages
+            </a>
+
+            <div class="card border-0 shadow-sm mt-2">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="fw-bold m-0">@Model.ListingTitle</h5>
+                        <small class="text-muted">
+                            Chatting with @Model.OtherName (@(Model.IAmSeller ? "the winner" : "the seller"))
+                        </small>
+                    </div>
+                    <a asp-controller="Auctions" asp-action="Details" asp-route-id="@Model.ListingId"
+                       class="btn btn-sm btn-outline-secondary">View coin</a>
+                </div>
+
+                <div id="messages" class="card-body bg-light" style="height: 420px; overflow-y: auto;"></div>
+
+                <div class="card-footer bg-white">
+                    <div id="chatStatus" class="small text-muted mb-1">Connecting…</div>
+                    <div id="chatError" class="alert alert-danger py-1 small d-none"></div>
+                    <form id="chatForm" class="d-flex gap-2">
+                        <textarea id="chatInput" class="form-control" rows="1" maxlength="1000"
+                                  placeholder="Type a message. Enter sends, Shift+Enter adds a new line."></textarea>
+                        <button type="submit" class="btn btn-warning fw-bold px-4" id="sendBtn" disabled>Send</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const conversationId = @Model.ConversationId;
+        const myId = '@Model.MyId';
+        const history = @Json.Serialize(Model.Messages);
+
+        const box = document.getElementById('messages');
+        const input = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const statusEl = document.getElementById('chatStatus');
+        const errorEl = document.getElementById('chatError');
+
+        function addMessage(m) {
+            const mine = m.senderId === myId;
+
+            const row = document.createElement('div');
+            row.className = 'd-flex mb-2 ' + (mine ? 'justify-content-end' : 'justify-content-start');
+
+            const bubble = document.createElement('div');
+            bubble.className = 'p-2 px-3 rounded-3 shadow-sm ' + (mine ? 'bg-warning' : 'bg-white border');
+            bubble.style.maxWidth = '75%';
+
+            const text = document.createElement('div');
+            text.style.whiteSpace = 'pre-wrap';
+            text.style.wordBreak = 'break-word';
+            text.textContent = m.text;   // textContent: a message can never inject HTML
+
+            const meta = document.createElement('div');
+            meta.className = 'small text-muted mt-1';
+            meta.textContent = (mine ? 'You' : m.senderName) + ' · ' + new Date(m.sentAt).toLocaleString();
+
+            bubble.append(text, meta);
+            row.appendChild(bubble);
+            box.appendChild(row);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function showError(message) {
+            errorEl.textContent = message;
+            errorEl.classList.remove('d-none');
+            setTimeout(() => errorEl.classList.add('d-none'), 5000);
+        }
+
+        history.forEach(addMessage);
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl('@Url.Content("~/hubs/chat")')
+            .withAutomaticReconnect()
+            .build();
+
+        connection.on('ReceiveMessage', addMessage);
+
+        async function join() {
+            await connection.invoke('Join', conversationId);
+            statusEl.textContent = 'Connected';
+            sendBtn.disabled = false;
+        }
+
+        connection.onreconnecting(() => { statusEl.textContent = 'Reconnecting…'; sendBtn.disabled = true; });
+        connection.onreconnected(() => join().catch(() => { statusEl.textContent = 'Could not rejoin the chat.'; }));
+        connection.onclose(() => { statusEl.textContent = 'Disconnected. Refresh the page.'; sendBtn.disabled = true; });
+
+        connection.start().then(join).catch(() => { statusEl.textContent = 'Could not connect. Refresh the page.'; });
+
+        async function send() {
+            const text = input.value.trim();
+            if (!text) return;
+
+            sendBtn.disabled = true;
+            try {
+                await connection.invoke('Send', conversationId, text);
+                input.value = '';
+            } catch (err) {
+                showError('Your message could not be sent. Please try again.');
+            } finally {
+                sendBtn.disabled = false;
+                input.focus();
+            }
+        }
+
+        document.getElementById('chatForm').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+        });
+    </script>
+}

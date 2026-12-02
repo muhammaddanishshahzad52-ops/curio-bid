@@ -65,6 +65,14 @@
                         <dd class="col-sm-8">@Model.Description</dd>
                     </dl>
                 </div>
+                @if (Model.IsClosed && Model.HighBidderId != null)
+                {
+                    <div class="card-footer bg-white text-end">
+                        <a asp-controller="Chat" asp-action="Open" asp-route-id="@Model.Id" class="btn btn-success fw-bold">
+                            <i class="bi bi-chat-dots me-1"></i>Chat with winner
+                        </a>
+                    </div>
+                }
 
                 @if (Model.Status == ListingStatus.NeedsProof)
                 {

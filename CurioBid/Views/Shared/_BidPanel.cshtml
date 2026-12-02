@@ -1,0 +1,67 @@
+﻿@model BidPanelViewModel
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var endIso = DateTime.SpecifyKind(Model.EndsAt, DateTimeKind.Utc).ToString("o");
+}
+
+@* Hidden marker: the page's JavaScript reads these values after every refresh *@
+<div id="panel-meta" hidden
+     data-min="@Model.MinimumNextBid.ToString("0.00", inv)"
+     data-ended="@(Model.IsEnded ? "1" : "0")"></div>
+
+<div class="mb-3">
+    <small class="text-muted d-block">@(Model.BidCount > 0 ? "Current high bid" : "Starting bid")</small>
+    <div class="display-6 fw-bold text-success">$@Model.DisplayPrice.ToString("N2")</div>
+    <small class="text-muted">@Model.BidCount @(Model.BidCount == 1 ? "bid" : "bids")</small>
+</div>
+
+<div class="mb-3">
+    @if (Model.IsEnded)
+    {
+        <span class="badge bg-secondary fs-6"><i class="bi bi-flag me-1"></i>Auction ended</span>
+    }
+    else
+    {
+        <span class="badge bg-danger fs-6">
+            <i class="bi bi-clock me-1"></i><span class="countdown" data-end="@endIso">…</span>
+        </span>
+    }
+</div>
+
+@if (Model.IsHighBidder && Model.IsEnded)
+{
+    <div class="alert alert-success py-2 small">
+        <i class="bi bi-trophy me-1"></i>You won this auction!
+    </div>
+    <a asp-controller="Chat" asp-action="Open" asp-route-id="@Model.ListingId"
+       class="btn btn-success fw-bold w-100 mb-3">
+        <i class="bi bi-chat-dots me-1"></i>Chat with seller
+    </a>
+}
+else if (Model.IsHighBidder)
+{
+    <div class="alert alert-success py-2 small">
+        <i class="bi bi-trophy me-1"></i>You are the highest bidder.
+    </div>
+}
+
+<h6 class="fw-bold mt-4"><i class="bi bi-clock-history me-1"></i>Bid history</h6>
+@if (!Model.RecentBids.Any())
+{
+    <p class="text-muted small mb-0">No bids yet. Be the first.</p>
+}
+else
+{
+    <ul class="list-group list-group-flush small">
+        @foreach (var b in Model.RecentBids)
+        {
+            <li class="list-group-item d-flex justify-content-between px-0">
+                <span>
+                    <strong>@b.Bidder</strong>
+                    <span class="text-muted">· @b.PlacedAt.ToString("yyyy-MM-dd HH:mm") UTC</span>
+                </span>
+                <strong class="text-success">$@b.Amount.ToString("N2")</strong>
+            </li>
+        }
+    </ul>
+}

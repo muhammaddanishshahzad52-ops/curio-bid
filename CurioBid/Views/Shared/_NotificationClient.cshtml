@@ -1,0 +1,71 @@
+﻿<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-area" style="z-index: 1100;"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+<script>
+    (function() {
+        const slot = document.getElementById('bell-slot');
+        const area = document.getElementById('toast-area');
+        const bellUrl = '@Url.Action("Bell", "Notifications")';
+
+        function showToast(n) {
+            const el = document.createElement('div');
+            el.className = 'toast';
+            el.setAttribute('role', 'alert');
+
+            const head = document.createElement('div');
+            head.className = 'toast-header';
+            const title = document.createElement('strong');
+            title.className = 'me-auto';
+            title.textContent = n.title;
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'btn-close';
+            close.setAttribute('data-bs-dismiss', 'toast');
+            head.append(title, close);
+
+            const body = document.createElement('div');
+            body.className = 'toast-body';
+            const text = document.createElement('div');
+            text.textContent = n.message;   // textContent: never inject text we didn't write as HTML
+            body.appendChild(text);
+
+            if (n.link && n.link.startsWith('/')) {
+                const a = document.createElement('a');
+                a.href = n.link;
+                a.className = 'btn btn-warning btn-sm mt-2';
+                a.textContent = 'Open';
+                body.appendChild(a);
+            }
+
+            el.append(head, body);
+            area.appendChild(el);
+
+            const toast = new bootstrap.Toast(el, { delay: 8000 });
+            el.addEventListener('hidden.bs.toast', () => el.remove());
+            toast.show();
+        }
+
+        async function refreshBell() {
+            if (!slot) return;
+            try {
+                const res = await fetch(bellUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok) return;
+                const html = await res.text();
+                if (/<html|<!doctype/i.test(html)) return;
+                slot.innerHTML = html;
+            } catch (e) { /* ignore: the next push will try again */ }
+        }
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl('@Url.Content("~/hubs/notifications")')
+            .withAutomaticReconnect()
+            .build();
+
+        connection.on('ReceiveNotification', (n) => {
+            showToast(n);
+            refreshBell();
+        });
+
+        connection.start().catch(() => { /* the bell still works on every page load */ });
+    })();
+</script>

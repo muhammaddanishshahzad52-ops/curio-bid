@@ -1,5 +1,6 @@
 ﻿using CurioBid.Data;
 using CurioBid.Models;
+using CurioBid.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,11 +13,13 @@ namespace CurioBid.Controllers
     {
         private readonly ApplicationDbContext _db;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly INotificationService _notifier;
 
-        public ReviewerController(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+        public ReviewerController(ApplicationDbContext db, UserManager<ApplicationUser> userManager, INotificationService notifier)
         {
             _db = db;
             _userManager = userManager;
+            _notifier = notifier;
         }
 
         [HttpGet]
@@ -108,6 +111,19 @@ namespace CurioBid.Controllers
             listing.ReviewerNote = note;
             listing.ReviewedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+            var (type, title) = listing.Status switch
+            {
+                ListingStatus.Approved => (NotificationType.ListingApproved, "Your listing was approved"),
+                ListingStatus.Rejected => (NotificationType.ListingRejected, "Your listing was rejected"),
+                _ => (NotificationType.ListingNeedsProof, "More proof requested")
+            };
+
+            var text = $"\"{listing.Title}\"" + (string.IsNullOrWhiteSpace(note) ? "" : $": {note}");
+            var link = listing.Status == ListingStatus.Approved
+                ? $"/Auctions/Details/{listing.Id}"
+                : $"/Seller/Details/{listing.Id}";
+
+            await _notifier.CreateAsync(listing.SellerId, type, title, text, link, listing.Id);
 
             TempData["Success"] = listing.Status switch
             {
