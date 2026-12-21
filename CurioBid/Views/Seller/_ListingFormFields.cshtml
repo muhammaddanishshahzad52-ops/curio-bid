@@ -48,29 +48,72 @@
     </div>
 
     <div class="col-12">
-        <label asp-for="VideoUrl" class="form-label fw-semibold"></label>
-        <input asp-for="VideoUrl" class="form-control" placeholder="https://vimeo.com/your-proof-video" />
-        <div class="form-text">Continuous footage showing the physical features and a date timestamp.</div>
-        <span asp-validation-for="VideoUrl" class="text-danger small"></span>
-    </div>
-
-    <div class="col-12">
-        <label asp-for="ImageUrl" class="form-label fw-semibold"></label>
-        <input asp-for="ImageUrl" class="form-control" placeholder="https://..." />
-        <span asp-validation-for="ImageUrl" class="text-danger small"></span>
-    </div>
-
-    <div class="col-12">
         <label asp-for="Description" class="form-label fw-semibold"></label>
         <textarea asp-for="Description" rows="4" class="form-control"
                   placeholder="Background history, provenance, physical flaws, weight..."></textarea>
         <span asp-validation-for="Description" class="text-danger small"></span>
     </div>
 
+    @if (Model.ExistingMedia.Any())
+    {
+        <div class="col-12">
+            <label class="form-label fw-semibold">Current files</label>
+            <div class="row g-2">
+                @foreach (var m in Model.ExistingMedia)
+                {
+                    <div class="col-6 col-md-3">
+                        <div class="border rounded p-2 h-100 text-center small">
+                            @if (m.Kind == MediaKind.Image)
+                            {
+                                <img src="@Url.Action("Get", "Media", new { id = m.Id })" alt=""
+                                     class="img-fluid rounded mb-1" style="height: 80px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div class="bg-dark text-warning rounded mb-1 d-flex align-items-center justify-content-center"
+                                     style="height: 80px;">
+                                    <i class="bi bi-play-circle fs-1"></i>
+                                </div>
+                            }
+                            <div class="text-truncate" title="@m.OriginalName">@m.OriginalName</div>
+                            <div class="form-check d-inline-block">
+                                <input class="form-check-input" type="checkbox" name="RemoveMediaIds"
+                                       value="@m.Id" id="rm-@m.Id" data-kind="@m.Kind" />
+                                <label class="form-check-label text-danger" for="rm-@m.Id">Remove</label>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
     <div class="col-12">
+        <label class="form-label fw-semibold">
+            @(Model.ExistingMedia.Any() ? "Add more photos" : "Photos")
+            <span class="text-muted fw-normal small">(JPG, PNG or WebP, up to @MediaRules.MaxPhotos photos, 5 MB each)</span>
+        </label>
+        <input type="file" name="Photos" id="photosInput" multiple class="form-control"
+               accept="image/jpeg,image/png,image/webp" />
+        <div id="photoPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
+        <span asp-validation-for="Photos" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <label class="form-label fw-semibold">
+            @(Model.ExistingMedia.Any(m => m.Kind == MediaKind.Video) ? "Replace the proof video" : "Proof video")
+            <span class="text-muted fw-normal small">(MP4 or WebM, up to 100 MB)</span>
+        </label>
+        <input type="file" name="Video" id="videoInput" class="form-control" accept="video/mp4,video/webm" />
+        <div class="form-text">One continuous take showing the physical features and a date timestamp. Uploading a new video replaces the current one.</div>
+        <span asp-validation-for="Video" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <div id="uploadError" class="alert alert-danger py-2 small d-none" role="alert"></div>
         <div class="alert alert-info py-2 small mb-0">
             <i class="bi bi-info-circle me-1"></i>
-            A reviewer for the chosen category is assigned to your item automatically.
+            A reviewer for the chosen category is assigned to your item automatically, and will watch your video.
         </div>
     </div>
 </div>

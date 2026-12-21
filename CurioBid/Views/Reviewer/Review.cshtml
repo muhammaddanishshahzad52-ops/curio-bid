@@ -60,10 +60,7 @@
                         </div>
                     </div>
 
-                    @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
-                    {
-                        <img src="@Model.ImageUrl" alt="@Model.Title" class="img-fluid rounded mb-3" style="max-height: 280px;" />
-                    }
+                    <partial name="_MediaGallery" model="Model.Media" />
 
                     <hr />
 

@@ -16,7 +16,11 @@
         <!-- Left: the coin -->
         <div class="col-lg-7">
             <div class="card border-0 shadow-sm">
-                @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+                @if (Model.Media.Any())
+                {
+                    <div class="p-3 pb-0"><partial name="_MediaGallery" model="Model.Media" /></div>
+                }
+                else if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
                 {
                     <img src="@Model.ImageUrl" class="card-img-top" alt="@Model.Title"
                          style="max-height: 460px; object-fit: contain; background: #f1f1f1;" />

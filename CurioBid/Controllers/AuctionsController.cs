@@ -25,6 +25,7 @@ namespace CurioBid.Controllers
                 .AsNoTracking()
                 .Include(l => l.Category)
                 .Include(l => l.Seller)
+                .Include(l => l.Media)
                 .FirstOrDefaultAsync(l => l.Id == id && l.Status == ListingStatus.Approved);
 
             if (listing == null) return NotFound();
@@ -47,7 +48,8 @@ namespace CurioBid.Controllers
                 ListedAt = listing.ReviewedAt ?? listing.CreatedAt,
                 DurationHours = listing.DurationHours,
                 IsOwn = listing.SellerId == me,
-                Panel = await BuildPanelAsync(listing, me)
+                Panel = await BuildPanelAsync(listing, me),
+                Media = listing.Media.OrderBy(m => m.UploadedAt).ToList(),
             };
 
             return View(model);

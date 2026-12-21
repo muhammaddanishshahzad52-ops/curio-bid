@@ -38,5 +38,8 @@
         public int DurationHours { get; set; }
         public bool IsOwn { get; set; }
         public BidPanelViewModel Panel { get; set; } = new();
+
+        //Media
+        public List<ListingMedia> Media { get; set; } = new();
     }
 }

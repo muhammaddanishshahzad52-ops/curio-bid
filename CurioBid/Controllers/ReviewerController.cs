@@ -142,6 +142,7 @@ namespace CurioBid.Controllers
             return await _db.Listings
                 .Include(l => l.Seller)
                 .Include(l => l.Category)
+                .Include(l => l.Media)
                 .FirstOrDefaultAsync(l => l.Id == id && l.ReviewerId == me);
         }
     }

@@ -310,6 +310,47 @@ namespace CurioBid.Migrations
                     b.ToTable("Listings");
                 });
 
+            modelBuilder.Entity("CurioBid.Models.ListingMedia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListingId");
+
+                    b.ToTable("MediaFiles");
+                });
+
             modelBuilder.Entity("CurioBid.Models.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -603,6 +644,17 @@ namespace CurioBid.Migrations
                     b.Navigation("Seller");
                 });
 
+            modelBuilder.Entity("CurioBid.Models.ListingMedia", b =>
+                {
+                    b.HasOne("CurioBid.Models.Listing", "Listing")
+                        .WithMany("Media")
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
+                });
+
             modelBuilder.Entity("CurioBid.Models.Notification", b =>
                 {
                     b.HasOne("CurioBid.Models.ApplicationUser", "User")
@@ -699,6 +751,8 @@ namespace CurioBid.Migrations
             modelBuilder.Entity("CurioBid.Models.Listing", b =>
                 {
                     b.Navigation("Bids");
+
+                    b.Navigation("Media");
                 });
 #pragma warning restore 612, 618
         }

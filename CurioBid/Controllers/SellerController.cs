@@ -1,6 +1,8 @@
 using CurioBid.Data;
 using CurioBid.Models;
+using CurioBid.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -13,11 +15,13 @@ namespace CurioBid.Controllers
     {
         private readonly ApplicationDbContext _db;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IMediaService _media;
 
-        public SellerController(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+        public SellerController(ApplicationDbContext db, UserManager<ApplicationUser> userManager, IMediaService media)
         {
             _db = db;
             _userManager = userManager;
+            _media = media;
         }
 
         // ---------- LIST MY LISTINGS ----------
@@ -50,9 +54,16 @@ namespace CurioBid.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MediaRules.MaxRequestBytes)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MediaRules.MaxRequestBytes)]
         public async Task<IActionResult> Create(ListingFormViewModel model)
         {
             await ValidateFormAsync(model, null);
+
+            var photos = RealFiles(model.Photos);
+            var video = model.Video is { Length: > 0 } ? model.Video : null;
+
+            var checks = await ValidateUploadsAsync(model, photos, video, keptPhotos: 0, keepsVideo: false);
 
             if (!ModelState.IsValid)
             {
@@ -78,14 +89,31 @@ namespace CurioBid.Controllers
                 StartingPrice = model.StartingPrice!.Value,
                 DurationHours = model.DurationHours!.Value,
                 EvidenceType = model.EvidenceType,
-                VideoUrl = model.VideoUrl,
-                ImageUrl = model.ImageUrl,
                 SellerId = _userManager.GetUserId(User)!,
                 ReviewerId = reviewerId
             };
 
-            _db.Listings.Add(listing);
-            await _db.SaveChangesAsync();
+            var stored = new List<ListingMedia>();
+            try
+            {
+                // Files first, database second
+                await StoreAllAsync(photos, video, checks, stored);
+
+                foreach (var m in stored)
+                {
+                    m.Listing = listing;
+                    _db.MediaFiles.Add(m);
+                }
+
+                ApplyUrls(listing, stored);
+                _db.Listings.Add(listing);
+                await _db.SaveChangesAsync();
+            }
+            catch
+            {
+                _media.DeleteFiles(stored);   // the save failed, so don't leave orphan files behind
+                throw;
+            }
 
             TempData["Success"] = $"\"{listing.Title}\" was submitted and assigned to a reviewer.";
             return RedirectToAction(nameof(Index));
@@ -125,14 +153,15 @@ namespace CurioBid.Controllers
                 StartingPrice = listing.StartingPrice,
                 DurationHours = listing.DurationHours,
                 EvidenceType = listing.EvidenceType,
-                VideoUrl = listing.VideoUrl,
-                ImageUrl = listing.ImageUrl,
-                Categories = await GetCategoryItemsAsync(listing.CategoryId)
+                Categories = await GetCategoryItemsAsync(listing.CategoryId),
+                ExistingMedia = SortedMedia(listing)
             });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MediaRules.MaxRequestBytes)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MediaRules.MaxRequestBytes)]
         public async Task<IActionResult> Edit(ListingFormViewModel model)
         {
             var listing = await FindMyListingAsync(model.Id);
@@ -144,12 +173,27 @@ namespace CurioBid.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // The listing's current category stays selectable even if it was hidden meanwhile
             await ValidateFormAsync(model, listing.CategoryId);
+
+            var photos = RealFiles(model.Photos);
+            var video = model.Video is { Length: > 0 } ? model.Video : null;
+
+            // Only files that belong to THIS listing can be removed, whatever ids the browser sends.
+            // A new video automatically replaces the old one.
+            var removeIds = model.RemoveMediaIds.ToHashSet();
+            var removed = listing.Media
+                .Where(m => removeIds.Contains(m.Id) || (video != null && m.Kind == MediaKind.Video))
+                .ToList();
+
+            var keptPhotos = listing.Media.Count(m => m.Kind == MediaKind.Image && !removed.Contains(m));
+            var keepsVideo = listing.Media.Any(m => m.Kind == MediaKind.Video && !removed.Contains(m));
+
+            var checks = await ValidateUploadsAsync(model, photos, video, keptPhotos, keepsVideo);
 
             if (!ModelState.IsValid)
             {
                 model.Categories = await GetCategoryItemsAsync(listing.CategoryId);
+                model.ExistingMedia = SortedMedia(listing);
                 return View(model);
             }
 
@@ -168,30 +212,129 @@ namespace CurioBid.Controllers
                     ModelState.AddModelError(nameof(model.CategoryId),
                         "No reviewer is available for this category right now.");
                     model.Categories = await GetCategoryItemsAsync(listing.CategoryId);
+                    model.ExistingMedia = SortedMedia(listing);
                     return View(model);
                 }
                 listing.ReviewerId = picked;
             }
 
-            listing.Title = model.Title.Trim();
-            listing.CategoryId = newCategoryId;
-            listing.Description = model.Description.Trim();
-            listing.StartingPrice = model.StartingPrice!.Value;
-            listing.DurationHours = model.DurationHours!.Value;
-            listing.EvidenceType = model.EvidenceType;
-            listing.VideoUrl = model.VideoUrl;
-            listing.ImageUrl = model.ImageUrl;
+            var stored = new List<ListingMedia>();
+            try
+            {
+                await StoreAllAsync(photos, video, checks, stored);
 
-            listing.Status = ListingStatus.Pending;
-            listing.ReviewedAt = null;
+                // What the listing will own after this save (worked out BEFORE we touch the tracked collection)
+                var finalMedia = listing.Media.Except(removed).Concat(stored).ToList();
 
-            await _db.SaveChangesAsync();
+                foreach (var m in stored)
+                {
+                    m.ListingId = listing.Id;
+                    _db.MediaFiles.Add(m);
+                }
+                _db.MediaFiles.RemoveRange(removed);
+
+                listing.Title = model.Title.Trim();
+                listing.CategoryId = newCategoryId;
+                listing.Description = model.Description.Trim();
+                listing.StartingPrice = model.StartingPrice!.Value;
+                listing.DurationHours = model.DurationHours!.Value;
+                listing.EvidenceType = model.EvidenceType;
+                ApplyUrls(listing, finalMedia);
+
+                listing.Status = ListingStatus.Pending;
+                listing.ReviewedAt = null;
+
+                await _db.SaveChangesAsync();
+            }
+            catch
+            {
+                _media.DeleteFiles(stored);
+                throw;
+            }
+
+            _media.DeleteFiles(removed);   // only after the database no longer points at them
 
             TempData["Success"] = $"\"{listing.Title}\" was resubmitted for review.";
             return RedirectToAction(nameof(Index));
         }
 
-        // ---------- helpers ----------
+        // ---------- upload helpers ----------
+
+        private static List<IFormFile> RealFiles(IEnumerable<IFormFile>? files)
+            => files?.Where(f => f.Length > 0).ToList() ?? new List<IFormFile>();
+
+        private static List<ListingMedia> SortedMedia(Listing listing)
+            => listing.Media.OrderBy(m => m.Kind).ThenBy(m => m.UploadedAt).ToList();
+
+        // Adds ModelState errors, and returns the check result for every file
+        private async Task<Dictionary<IFormFile, MediaCheck>> ValidateUploadsAsync(
+            ListingFormViewModel model, List<IFormFile> photos, IFormFile? video,
+            int keptPhotos, bool keepsVideo)
+        {
+            var checks = new Dictionary<IFormFile, MediaCheck>();
+
+            var total = keptPhotos + photos.Count;
+            if (total < 1)
+                ModelState.AddModelError(nameof(model.Photos), "Add at least one photo.");
+            else if (total > MediaRules.MaxPhotos)
+                ModelState.AddModelError(nameof(model.Photos), $"You can have at most {MediaRules.MaxPhotos} photos.");
+
+            foreach (var p in photos)
+            {
+                var c = await _media.CheckAsync(p, MediaKind.Image);
+                checks[p] = c;
+                if (!c.Ok) ModelState.AddModelError(nameof(model.Photos), c.Error!);
+            }
+
+            if (video == null && !keepsVideo)
+            {
+                ModelState.AddModelError(nameof(model.Video), "A proof video is required.");
+            }
+
+            if (video != null)
+            {
+                var c = await _media.CheckAsync(video, MediaKind.Video);
+                checks[video] = c;
+                if (!c.Ok) ModelState.AddModelError(nameof(model.Video), c.Error!);
+            }
+
+            return checks;
+        }
+
+        private async Task StoreAllAsync(List<IFormFile> photos, IFormFile? video,
+            Dictionary<IFormFile, MediaCheck> checks, List<ListingMedia> into)
+        {
+            var start = DateTime.UtcNow;
+            var i = 0;
+
+            foreach (var p in photos)
+            {
+                var m = await _media.StoreAsync(p, MediaKind.Image, checks[p]);
+                m.UploadedAt = start.AddMilliseconds(i++);   // keeps the upload order
+                into.Add(m);
+            }
+
+            if (video != null)
+            {
+                var m = await _media.StoreAsync(video, MediaKind.Video, checks[video]);
+                m.UploadedAt = start.AddMilliseconds(i++);
+                into.Add(m);
+            }
+        }
+
+        // The listing's cover photo and video URL point at our own media controller
+        private static void ApplyUrls(Listing listing, IEnumerable<ListingMedia> media)
+        {
+            var list = media.ToList();
+
+            var cover = list.Where(m => m.Kind == MediaKind.Image).OrderBy(m => m.UploadedAt).FirstOrDefault();
+            var vid = list.FirstOrDefault(m => m.Kind == MediaKind.Video);
+
+            listing.ImageUrl = cover == null ? null : MediaRules.UrlFor(cover.Id);
+            listing.VideoUrl = vid == null ? string.Empty : MediaRules.UrlFor(vid.Id);
+        }
+
+        // ---------- other helpers ----------
 
         private async Task<Listing?> FindMyListingAsync(int id)
         {
@@ -200,11 +343,10 @@ namespace CurioBid.Controllers
             return await _db.Listings
                 .Include(l => l.Reviewer)
                 .Include(l => l.Category)
+                .Include(l => l.Media)
                 .FirstOrDefaultAsync(l => l.Id == id && l.SellerId == userId);
         }
 
-        // Categories a seller may submit to: active AND at least one reviewer who is not suspended.
-        // alsoInclude lets an existing listing keep its current category even if it was hidden.
         private async Task<List<Category>> GetCategoryChoicesAsync(int? alsoInclude)
         {
             var now = DateTimeOffset.UtcNow;
@@ -223,7 +365,6 @@ namespace CurioBid.Controllers
             return categories.Select(c => new SelectListItem(c.Name, c.Id.ToString())).ToList();
         }
 
-        // The eligible reviewer in this category with the fewest open items. Ties are random.
         private async Task<string?> PickReviewerAsync(int categoryId)
         {
             var now = DateTimeOffset.UtcNow;

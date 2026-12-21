@@ -13,12 +13,12 @@
                     </h5>
                 </div>
                 <div class="card-body p-4">
-                    <form asp-action="Create" method="post">
+                    <form asp-action="Create" method="post" enctype="multipart/form-data" id="listingForm">
                         <partial name="_ListingFormFields" model="Model" />
 
                         <div class="d-flex gap-2 justify-content-end mt-4">
                             <a asp-action="Index" class="btn btn-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-warning fw-bold px-4">Submit for Review</button>
+                            <button type="submit" id="submitBtn" class="btn btn-warning fw-bold px-4">Submit for Review</button>
                         </div>
                     </form>
                 </div>
@@ -26,3 +26,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_UploadScripts" />
+}

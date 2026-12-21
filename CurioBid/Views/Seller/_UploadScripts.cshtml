@@ -1,0 +1,73 @@
+﻿<script>
+    (function() {
+        const form = document.getElementById('listingForm');
+        if (!form) return;
+
+        const photosInput = document.getElementById('photosInput');
+        const videoInput = document.getElementById('videoInput');
+        const preview = document.getElementById('photoPreview');
+        const errorBox = document.getElementById('uploadError');
+        const submitBtn = document.getElementById('submitBtn');
+        const submitLabel = submitBtn.innerHTML;
+
+        const MAX_PHOTOS = @MediaRules.MaxPhotos;
+        const MAX_PHOTO_BYTES = @MediaRules.MaxPhotoBytes;
+        const MAX_VIDEO_BYTES = @MediaRules.MaxVideoBytes;
+        const mb = n => (n / 1048576).toFixed(1) + ' MB';
+
+        function keptPhotos() {
+            return form.querySelectorAll('input[name="RemoveMediaIds"][data-kind="Image"]:not(:checked)').length;
+        }
+
+        function problem() {
+            const photos = Array.from(photosInput.files);
+
+            if (keptPhotos() + photos.length > MAX_PHOTOS)
+                return `You can have at most ${MAX_PHOTOS} photos.`;
+
+            for (const f of photos) {
+                if (f.size > MAX_PHOTO_BYTES)
+                    return `"${f.name}" is ${mb(f.size)}. Each photo must be under ${mb(MAX_PHOTO_BYTES)}.`;
+            }
+
+            const v = videoInput.files[0];
+            if (v && v.size > MAX_VIDEO_BYTES)
+                return `The video is ${mb(v.size)}. It must be under ${mb(MAX_VIDEO_BYTES)}.`;
+
+            return null;
+        }
+
+        photosInput.addEventListener('change', () => {
+            preview.replaceChildren();
+            Array.from(photosInput.files).forEach(f => {
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(f);
+                img.className = 'rounded border';
+                img.style.cssText = 'height: 70px; width: 70px; object-fit: cover;';
+                img.onload = () => URL.revokeObjectURL(img.src);
+                preview.appendChild(img);
+            });
+        });
+
+        form.addEventListener('submit', (e) => {
+            const p = problem();
+            if (p) {
+                e.preventDefault();
+                errorBox.textContent = p;
+                errorBox.classList.remove('d-none');
+                errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+
+            errorBox.classList.add('d-none');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uploading… please wait';
+        });
+
+        // Coming back with the Back button must not leave the button stuck
+        window.addEventListener('pageshow', () => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = submitLabel;
+        });
+    })();
+</script>

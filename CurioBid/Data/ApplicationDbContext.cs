@@ -18,6 +18,7 @@ namespace CurioBid.Data
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<Conversation> Conversations => Set<Conversation>();
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+        public DbSet<ListingMedia> MediaFiles => Set<ListingMedia>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -127,6 +128,21 @@ namespace CurioBid.Data
                     .OnDelete(DeleteBehavior.Restrict);
 
                 e.HasIndex(m => new { m.ConversationId, m.SentAt });
+            });
+            //Media
+            builder.Entity<ListingMedia>(e =>
+            {
+                e.Property(m => m.Id).ValueGeneratedNever();   // we create the GUID ourselves
+                e.Property(m => m.Kind).HasConversion<string>().HasMaxLength(10);
+                e.Property(m => m.StoredName).HasMaxLength(80).IsRequired();
+                e.Property(m => m.OriginalName).HasMaxLength(150);
+                e.Property(m => m.ContentType).HasMaxLength(50).IsRequired();
+
+                e.HasOne(m => m.Listing).WithMany(l => l.Media)
+                    .HasForeignKey(m => m.ListingId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(m => m.ListingId);
             });
         }
     }

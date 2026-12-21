@@ -51,5 +51,8 @@ namespace CurioBid.Models
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
         public bool IsClosed { get; set; }
         public DateTime? ClosedAt { get; set; }
+
+        //Media
+        public ICollection<ListingMedia> Media { get; set; } = new List<ListingMedia>();
     }
 }

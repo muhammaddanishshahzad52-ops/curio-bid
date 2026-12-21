@@ -35,10 +35,7 @@
                         </div>
                     }
 
-                    @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
-                    {
-                        <img src="@Model.ImageUrl" alt="@Model.Title" class="img-fluid rounded mb-3" style="max-height: 280px;" />
-                    }
+                    <partial name="_MediaGallery" model="Model.Media" />
 
                     <dl class="row mb-0">
                         <dt class="col-sm-4">Category</dt>
@@ -52,7 +49,7 @@
 
                         <dt class="col-sm-4">Video proof</dt>
                         <dd class="col-sm-8">
-                            <a href="@Model.VideoUrl" target="_blank" rel="noopener noreferrer" class="text-break">@Model.VideoUrl</a>
+                            <a href="@Model.VideoUrl" target="_blank" rel="noopener noreferrer">Open video in new tab</a>
                         </dd>
 
                         <dt class="col-sm-4">Reviewer</dt> and

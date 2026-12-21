@@ -49,7 +49,8 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
 });
-
+builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
+builder.Services.AddScoped<IMediaService, MediaService>();
 // ---------- Real time ----------
 builder.Services.AddSignalR();
 
