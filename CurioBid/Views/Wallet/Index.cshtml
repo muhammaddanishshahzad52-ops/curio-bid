@@ -1,0 +1,120 @@
+﻿@using CurioBid.Models
+@model WalletIndexViewModel
+@{
+    ViewData["Title"] = "My Wallet";
+}
+
+<div class="container my-5">
+    <h2 class="fw-bold mb-4"><i class="bi bi-wallet2 me-2"></i>My Wallet</h2>
+
+    @if (TempData["WalletSuccess"] != null)
+    {
+        <div class="alert alert-success">@TempData["WalletSuccess"]</div>
+    }
+    @if (TempData["WalletError"] != null)
+    {
+        <div class="alert alert-danger">@TempData["WalletError"]</div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Total balance</div>
+                    <div class="fs-3 fw-bold">$@Model.Balance.ToString("N2")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Active holds (live bids)</div>
+                    <div class="fs-3 fw-bold text-warning">$@Model.ActiveHolds.ToString("N2")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Available balance</div>
+                    <div class="fs-3 fw-bold text-success">$@Model.Available.ToString("N2")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="fw-bold mb-3">Add fake money (recharge)</h5>
+            <form asp-controller="Wallet" asp-action="Recharge" method="post" class="row g-2 align-items-end">
+                @Html.AntiForgeryToken()
+                <div class="col-sm-4">
+                    <label class="form-label small fw-bold" for="amount">Amount (USD)</label>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input type="number" name="Amount" id="amount" class="form-control"
+                               step="0.01" min="@WalletRules.MinRecharge" max="@WalletRules.MaxRecharge"
+                               placeholder="100.00" required />
+                    </div>
+                    <div class="form-text">Between $@WalletRules.MinRecharge.ToString("N0") and $@WalletRules.MaxRecharge.ToString("N0").</div>
+                </div>
+                <div class="col-sm-3">
+                    <button type="submit" class="btn btn-warning fw-bold w-100">Recharge</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <h5 class="fw-bold mb-3">Ledger</h5>
+
+            @if (!Model.Transactions.Any())
+            {
+                <div class="text-muted">No transactions yet.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Date (UTC)</th>
+                                <th>Type</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Balance after</th>
+                                <th class="text-end">Holds after</th>
+                                <th>Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var t in Model.Transactions)
+                        {
+                            var isDebit = t.Type == WalletTransactionType.Hold
+                                          || t.Type == WalletTransactionType.Charge
+                                          || t.Type == WalletTransactionType.PlatformFee;
+                            <tr>
+                                <td class="small text-muted">@t.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td><span class="badge bg-secondary">@t.Type</span></td>
+                                <td class="text-end fw-semibold @(isDebit ? "text-danger" : "text-success")">
+                                    @(isDebit ? "-" : "+")$@t.Amount.ToString("N2")
+                                </td>
+                                <td class="text-end">$@t.BalanceAfter.ToString("N2")</td>
+                                <td class="text-end">$@t.HoldsAfter.ToString("N2")</td>
+                                <td class="small">
+                                    @t.Note
+                                    @if (t.ListingId != null)
+                                    {
+                                        <a asp-controller="Auctions" asp-action="Details" asp-route-id="@t.ListingId"
+                                           class="ms-1">#@t.ListingId</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -59,6 +59,7 @@ builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<ICategoryCache, CategoryCache>();
 builder.Services.AddHostedService<AuctionCloserService>();
+builder.Services.AddScoped<IWalletService, WalletService>();
 
 var app = builder.Build();
 

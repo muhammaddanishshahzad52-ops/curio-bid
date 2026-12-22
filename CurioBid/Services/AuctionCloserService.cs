@@ -72,7 +72,6 @@ namespace CurioBid.Services
             }
             catch (Exception ex)
             {
-                // e.g. the database is not migrated yet. Keep the app alive and retry.
                 _log.LogError(ex, "Auction closer tick failed");
             }
         }
@@ -83,6 +82,7 @@ namespace CurioBid.Services
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var notifier = scope.ServiceProvider.GetRequiredService<INotificationService>();
+            var wallets = scope.ServiceProvider.GetRequiredService<IWalletService>();
 
             var listing = await db.Listings.FirstOrDefaultAsync(l => l.Id == id && !l.IsClosed, ct);
             if (listing == null) return;
@@ -100,6 +100,23 @@ namespace CurioBid.Services
                     SellerId = listing.SellerId,
                     BuyerId = listing.HighBidderId
                 });
+
+                // ---- wallet settlement (staged in the same DbContext transaction) ----
+                var winnerWallet = await wallets.GetOrCreateAsync(listing.HighBidderId);
+                wallets.Charge(winnerWallet, listing.CurrentBid, listing.Id,
+                    $"Payment for won auction \"{listing.Title}\"");
+
+                var sellerWallet = await wallets.GetOrCreateAsync(listing.SellerId);
+                wallets.CreditSeller(sellerWallet, listing.CurrentBid, listing.Id,
+                    $"Sale proceeds for \"{listing.Title}\"");
+
+                var fee = WalletRules.FeeFor(listing.CurrentBid);
+                if (fee > 0)
+                {
+                    wallets.TakePlatformFee(sellerWallet, fee, listing.Id,
+                        $"Platform fee ({WalletRules.PlatformFeePercent * 100:0.##}%) on \"{listing.Title}\"");
+                }
+                // ---------------------------------------------------------------------
 
                 staged.Add(notifier.Stage(
                     listing.HighBidderId, NotificationType.AuctionWon,
@@ -124,13 +141,15 @@ namespace CurioBid.Services
 
             try
             {
-                // The listing, the conversation and the notifications are saved together or not at all
+                // Listing + conversation + notifications + wallet charge + seller credit + fee
+                // all commit atomically or roll back together.
                 await db.SaveChangesAsync(ct);
             }
             catch (DbUpdateConcurrencyException)
             {
-                // A bid landed in the same instant. The next tick retries with fresh data.
-                _log.LogInformation("Listing {Id} changed while closing, will retry", id);
+                // A bid or another wallet update landed in the same instant.
+                // Nothing was saved, so no double-spend. Next tick retries fresh.
+                _log.LogInformation("Listing {Id} or wallet changed while closing, will retry", id);
                 return;
             }
 

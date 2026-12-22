@@ -19,10 +19,23 @@ namespace CurioBid.Hubs
             _notifier = notifier;
         }
 
-        private static string GroupName(int conversationId) => $"chat-{conversationId}";
+        public static string GroupName(int conversationId) => $"chat-{conversationId}";
 
         // Called by the browser when a chat page opens
         public async Task Join(int conversationId)
+        {
+            await EnsureParticipantAsync(conversationId);
+            await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(conversationId));
+        }
+
+        // Called when the recipient is viewing the room, so the sender's ticks turn blue live
+        public async Task MarkRead(int conversationId)
+        {
+            await EnsureParticipantAsync(conversationId);
+            await MarkReadCoreAsync(conversationId, Context.UserIdentifier!);
+        }
+
+        private async Task EnsureParticipantAsync(int conversationId)
         {
             var me = Context.UserIdentifier!;
 
@@ -30,8 +43,38 @@ namespace CurioBid.Hubs
                 c.Id == conversationId && (c.SellerId == me || c.BuyerId == me));
 
             if (!allowed) throw new HubException("You are not part of this conversation.");
+        }
 
-            await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(conversationId));
+        internal async Task<int?> MarkReadCoreAsync(int conversationId, string readerId)
+        {
+            // Every message in this conversation written by the other person is now read
+            var upToMessageId = await _db.ChatMessages
+                .Where(m => m.ConversationId == conversationId && m.SenderId != readerId)
+                .MaxAsync(m => (int?)m.Id);
+
+            if (upToMessageId == null) return null;
+
+            var now = DateTime.UtcNow;
+            var updated = await _db.ChatMessages
+                .Where(m => m.ConversationId == conversationId &&
+                            m.SenderId != readerId &&
+                            !m.IsRead)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(m => m.IsRead, true)
+                    .SetProperty(m => m.ReadAt, now));
+
+            if (updated > 0)
+            {
+                await Clients.Group(GroupName(conversationId)).SendAsync("MessagesRead", new
+                {
+                    conversationId,
+                    readerId,
+                    upToMessageId = upToMessageId.Value,
+                    readAt = now.ToString("o")
+                });
+            }
+
+            return upToMessageId;
         }
 
         public async Task Send(int conversationId, string text)
@@ -68,7 +111,8 @@ namespace CurioBid.Hubs
                 senderId = me,
                 senderName,
                 text = message.Text,
-                sentAt = message.SentAt.ToString("o")
+                sentAt = message.SentAt.ToString("o"),
+                isRead = false
             });
 
             // Tell the other person, but only once until they read it (no spam)

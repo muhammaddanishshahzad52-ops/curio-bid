@@ -35,7 +35,11 @@
                     <td>@u.PhoneNumber</td>
                     <td><span class="badge @roleBadge">@u.Role</span></td>
                     <td>
-                        @if (u.IsSuspended)
+                        @if (u.IsDeleted)
+                        {
+                            <span class="badge bg-dark">Deactivated</span>
+                        }
+                        else if (u.IsSuspended)
                         {
                             <span class="badge bg-danger">Suspended</span>
                         }
@@ -51,12 +55,15 @@
                         <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-eye"></i>
                         </a>
-                        <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-pencil-square"></i>
-                        </a>
-                        <a asp-action="Delete" asp-route-id="@u.Id" class="btn btn-sm btn-outline-danger">
-                            <i class="bi bi-trash"></i>
-                        </a>
+                        @if (!u.IsDeleted)
+                        {
+                            <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+                            <a asp-action="Delete" asp-route-id="@u.Id" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        }
                     </td>
                 </tr>
             }

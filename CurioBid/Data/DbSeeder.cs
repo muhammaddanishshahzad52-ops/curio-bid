@@ -73,6 +73,40 @@ namespace CurioBid.Data
                     }
                 }
             }
+            // 5. Ensure wallets exist for test accounts and give them a starting fake balance
+            var testEmails = new[]
+            {
+                "test1@gmail.com", "test2@gmail.com", "test3@gmail.com",
+                "reviewer@gmail.com", "reviewer2@gmail.com"
+};
+
+            foreach (var email in testEmails)
+            {
+                var user = await userManager.FindByEmailAsync(email);
+                if (user == null) continue;
+
+                var hasWallet = await db.Wallets.AnyAsync(w => w.UserId == user.Id);
+                if (hasWallet) continue;
+
+                var wallet = new Wallet
+                {
+                    UserId = user.Id,
+                    Balance = 1000m,
+                    ActiveHolds = 0m
+                };
+                db.Wallets.Add(wallet);
+                db.WalletTransactions.Add(new WalletTransaction
+                {
+                    Wallet = wallet,
+                    Type = WalletTransactionType.Recharge,
+                    Amount = 1000m,
+                    BalanceAfter = 1000m,
+                    HoldsAfter = 0m,
+                    Note = "Seeded test balance"
+                });
+            }
+
+            await db.SaveChangesAsync();
         }
 
         private static async Task CreateUserAsync(

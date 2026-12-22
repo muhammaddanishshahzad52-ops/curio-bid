@@ -155,6 +155,12 @@ namespace CurioBid.Controllers
             var user = await _userManager.FindByIdAsync(model.Id);
             if (user == null) return NotFound();
 
+            if (user.IsDeleted)
+            {
+                TempData["Error"] = "Deactivated accounts cannot be edited.";
+                return RedirectToAction(nameof(Index));
+            }
+
             var currentRoles = await _userManager.GetRolesAsync(user);
 
             // Prevent an admin from suspending themselves or removing their own Admin role.
@@ -258,6 +264,17 @@ namespace CurioBid.Controllers
         }
 
         // ---------- DELETE ----------
+        [HttpGet]
+        public async Task<IActionResult> Delete(string? id)
+        {
+            if (string.IsNullOrEmpty(id)) return NotFound();
+
+            var user = await _userManager.FindByIdAsync(id);
+            if (user == null) return NotFound();
+
+            return View(await ToListItemAsync(user));
+        }
+
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -271,11 +288,9 @@ namespace CurioBid.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Accounts with listings or bids are retained; suspend them instead.
-            if (await _db.Listings.AnyAsync(l => l.SellerId == id || l.HighBidderId == id) ||
-                await _db.Bids.AnyAsync(b => b.BidderId == id))
+            if (user.IsDeleted)
             {
-                TempData["Error"] = "This user has listings or bids on record and cannot be deleted. Suspend the account instead.";
+                TempData["Error"] = "This account is already deactivated.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -288,21 +303,73 @@ namespace CurioBid.Controllers
                     TempData["Error"] = blocker;
                     return RedirectToAction(nameof(Index));
                 }
+            }
 
-                // Remove reviewer-category links before deleting the account.
-                var assignments = _db.ReviewerCategories.Where(rc => rc.ReviewerId == id);
+            // Remove reviewer-category links before deleting/deactivating the account.
+            var assignments = await _db.ReviewerCategories.Where(rc => rc.ReviewerId == id).ToListAsync();
+            if (assignments.Count > 0)
+            {
                 _db.ReviewerCategories.RemoveRange(assignments);
                 await _db.SaveChangesAsync();
+            }
+
+            // Accounts with financial or conversation history are kept (soft-deleted) so
+            // listings, bids and chat history keep their referential integrity.
+            if (await HasHistoryAsync(id))
+            {
+                await DeactivateAsync(user,
+                    "This user has activity on record, so the account was deactivated and anonymized instead of deleted.");
+                return RedirectToAction(nameof(Index));
             }
 
             var result = await _userManager.DeleteAsync(user);
 
             if (result.Succeeded)
+            {
                 TempData["Success"] = $"User {user.Email} was deleted.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Safety net: if a database constraint still blocks the delete, deactivate instead of returning 500.
+            var fresh = await _userManager.FindByIdAsync(id);
+            if (fresh != null)
+            {
+                await DeactivateAsync(fresh,
+                    "The user has records linked to the account, so it was deactivated and anonymized instead of deleted.");
+            }
             else
+            {
                 TempData["Error"] = "The user could not be deleted.";
+            }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        private async Task<bool> HasHistoryAsync(string userId) =>
+            await _db.Listings.AnyAsync(l => l.SellerId == userId || l.HighBidderId == userId || l.ReviewerId == userId) ||
+            await _db.Bids.AnyAsync(b => b.BidderId == userId) ||
+            await _db.Notifications.AnyAsync(n => n.UserId == userId) ||
+            await _db.Conversations.AnyAsync(c => c.SellerId == userId || c.BuyerId == userId) ||
+            await _db.ChatMessages.AnyAsync(m => m.SenderId == userId);
+
+        // Soft delete: keep the row and its history, block login and remove personal details.
+        private async Task DeactivateAsync(ApplicationUser user, string message)
+        {
+            user.IsDeleted = true;
+            user.DeletedAt = DateTime.UtcNow;
+            user.FullName = "Deleted user";
+            user.Email = $"deleted-{user.Id}@deleted.invalid";
+            user.UserName = user.Email;
+            user.PhoneNumber = null;
+            user.EmailConfirmed = false;
+
+            await _userManager.UpdateAsync(user);
+            await _userManager.SetLockoutEnabledAsync(user, true);
+            await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
+            await _userManager.ResetAccessFailedCountAsync(user);
+            await _userManager.UpdateSecurityStampAsync(user);
+
+            TempData["Success"] = message;
         }
 
         // ---------- REVIEWER HELPERS ----------
@@ -349,6 +416,7 @@ namespace CurioBid.Controllers
                 PhoneNumber = user.PhoneNumber ?? string.Empty,
                 Role = roles.FirstOrDefault() ?? "None",
                 IsSuspended = await _userManager.IsLockedOutAsync(user),
+                IsDeleted = user.IsDeleted,
                 CreatedAt = user.CreatedAt
             };
         }

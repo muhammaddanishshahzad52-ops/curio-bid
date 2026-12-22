@@ -12,6 +12,11 @@
                 </div>
                 <div class="card-body p-4">
                     <p>Are you sure you want to permanently delete this account? This cannot be undone.</p>
+                    <p class="small text-muted">
+                        Accounts with listings, bids, notifications or chat history are kept for the record:
+                        they are deactivated (login blocked) and their personal details are anonymized instead
+                        of being removed.
+                    </p>
                     <dl class="row mb-0">
                         <dt class="col-sm-4">Name</dt>
                         <dd class="col-sm-8">@Model.FullName</dd>
@@ -19,12 +24,34 @@
                         <dd class="col-sm-8">@Model.Email</dd>
                         <dt class="col-sm-4">Role</dt>
                         <dd class="col-sm-8">@Model.Role</dd>
+                        <dt class="col-sm-4">Status</dt>
+                        <dd class="col-sm-8">
+                            @if (Model.IsDeleted)
+                            {
+                                <span class="badge bg-dark">Deactivated</span>
+                            }
+                            else if (Model.IsSuspended)
+                            {
+                                <span class="badge bg-danger">Suspended</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Active</span>
+                            }
+                        </dd>
                     </dl>
                 </div>
                 <div class="card-footer bg-white">
                     <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 justify-content-end">
                         <a asp-action="Index" class="btn btn-secondary">Cancel</a>
-                        <button type="submit" class="btn btn-danger fw-bold">Yes, Delete</button>
+                        @if (Model.IsDeleted)
+                        {
+                            <button type="submit" class="btn btn-danger fw-bold" disabled>Already Deactivated</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="btn btn-danger fw-bold">Yes, Delete</button>
+                        }
                     </form>
                 </div>
             </div>

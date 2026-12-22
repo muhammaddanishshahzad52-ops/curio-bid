@@ -1,8 +1,10 @@
 ﻿using System.Security.Claims;
 using CurioBid.Data;
+using CurioBid.Hubs;
 using CurioBid.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace CurioBid.Controllers
@@ -11,10 +13,12 @@ namespace CurioBid.Controllers
     public class ChatController : Controller
     {
         private readonly ApplicationDbContext _db;
+        private readonly IHubContext<ChatHub> _chatHub;
 
-        public ChatController(ApplicationDbContext db)
+        public ChatController(ApplicationDbContext db, IHubContext<ChatHub> chatHub)
         {
             _db = db;
+            _chatHub = chatHub;
         }
 
         private string Me => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -84,12 +88,38 @@ namespace CurioBid.Controllers
 
             if (convo == null) return NotFound();
 
+            // Opening the room marks the other person's messages as read (persists the ticks)
+            var upToMessageId = await _db.ChatMessages
+                .Where(m => m.ConversationId == id && m.SenderId != me)
+                .MaxAsync(m => (int?)m.Id);
+
+            if (upToMessageId != null)
+            {
+                var now = DateTime.UtcNow;
+                var updated = await _db.ChatMessages
+                    .Where(m => m.ConversationId == id && m.SenderId != me && !m.IsRead)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(m => m.IsRead, true)
+                        .SetProperty(m => m.ReadAt, now));
+
+                if (updated > 0)
+                {
+                    await _chatHub.Clients.Group(ChatHub.GroupName(id)).SendAsync("MessagesRead", new
+                    {
+                        conversationId = id,
+                        readerId = me,
+                        upToMessageId = upToMessageId.Value,
+                        readAt = now.ToString("o")
+                    });
+                }
+            }
+
             var messages = await _db.ChatMessages
                 .AsNoTracking()
                 .Where(m => m.ConversationId == id)
                 .OrderByDescending(m => m.SentAt).ThenByDescending(m => m.Id)
                 .Take(200)
-                .Select(m => new { m.SenderId, Name = m.Sender!.FullName, m.Text, m.SentAt })
+                .Select(m => new { m.Id, m.SenderId, Name = m.Sender!.FullName, m.Text, m.SentAt, m.IsRead })
                 .ToListAsync();
             messages.Reverse();
 
@@ -111,10 +141,12 @@ namespace CurioBid.Controllers
                 MyId = me,
                 Messages = messages.Select(m => new ChatMessageViewModel
                 {
+                    Id = m.Id,
                     SenderId = m.SenderId,
                     SenderName = m.Name,
                     Text = m.Text,
-                    SentAt = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc)
+                    SentAt = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
+                    IsRead = m.IsRead
                 }).ToList()
             });
         }

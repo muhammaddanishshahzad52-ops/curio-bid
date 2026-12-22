@@ -19,6 +19,8 @@ namespace CurioBid.Data
         public DbSet<Conversation> Conversations => Set<Conversation>();
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
         public DbSet<ListingMedia> MediaFiles => Set<ListingMedia>();
+        public DbSet<Wallet> Wallets => Set<Wallet>();
+        public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -143,6 +145,35 @@ namespace CurioBid.Data
                     .OnDelete(DeleteBehavior.Cascade);
 
                 e.HasIndex(m => m.ListingId);
+            });
+
+            //Wallet + ledger
+            builder.Entity<Wallet>(e =>
+            {
+                e.Property(w => w.Balance).HasPrecision(18, 2);
+                e.Property(w => w.ActiveHolds).HasPrecision(18, 2);
+                e.Property(w => w.RowVersion).IsRowVersion();   // concurrency token
+
+                e.HasIndex(w => w.UserId).IsUnique();   // one wallet per account
+
+                e.HasOne(w => w.User).WithMany()
+                    .HasForeignKey(w => w.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<WalletTransaction>(e =>
+            {
+                e.Property(t => t.Type).HasConversion<string>().HasMaxLength(20);
+                e.Property(t => t.Amount).HasPrecision(18, 2);
+                e.Property(t => t.BalanceAfter).HasPrecision(18, 2);
+                e.Property(t => t.HoldsAfter).HasPrecision(18, 2);
+                e.Property(t => t.Note).HasMaxLength(300);
+
+                e.HasOne(t => t.Wallet).WithMany(w => w.Transactions)
+                    .HasForeignKey(t => t.WalletId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(t => new { t.WalletId, t.CreatedAt });
             });
         }
     }

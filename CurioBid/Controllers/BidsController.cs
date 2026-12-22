@@ -13,12 +13,15 @@ namespace CurioBid.Controllers
     {
         private readonly ApplicationDbContext _db;
         private readonly INotificationService _notifier;
+        private readonly IWalletService _wallets;
         private readonly ILogger<BidsController> _log;
 
-        public BidsController(ApplicationDbContext db, INotificationService notifier, ILogger<BidsController> log)
+        public BidsController(ApplicationDbContext db, INotificationService notifier,
+            IWalletService wallets, ILogger<BidsController> log)
         {
             _db = db;
             _notifier = notifier;
+            _wallets = wallets;
             _log = log;
         }
 
@@ -82,7 +85,30 @@ namespace CurioBid.Controllers
             if (request.Amount < minimum)
                 return BadRequest(Fail($"Your bid must be at least ${minimum:N2}.", minimum));
 
+            // ---- wallet: the bid amount must be covered by the available balance ----
+            var wallet = await _wallets.GetOrCreateAsync(me);
+
+            if (wallet.AvailableBalance < request.Amount)
+            {
+                return BadRequest(Fail(
+                    $"Insufficient wallet balance. Available: ${wallet.AvailableBalance:N2}, " +
+                    $"bid required: ${request.Amount:N2}. Recharge your wallet first."));
+            }
+
             var previousHighBidderId = listing.HighBidderId;
+            var previousAmount = listing.CurrentBid;
+
+            // Being outbid frees the previous high bidder's hold for this auction.
+            if (previousHighBidderId != null)
+            {
+                var prevWallet = await _wallets.GetOrCreateAsync(previousHighBidderId);
+                _wallets.ReleaseHold(prevWallet, previousAmount, listing.Id,
+                    $"Hold released: outbid on \"{listing.Title}\"");
+            }
+
+            // My own bid locks the money until I am outbid or the auction closes.
+            _wallets.PlaceHold(wallet, request.Amount, listing.Id,
+                $"Hold for bid on \"{listing.Title}\"");
 
             listing.CurrentBid = request.Amount;
             listing.HighBidderId = me;
@@ -95,11 +121,14 @@ namespace CurioBid.Controllers
 
             try
             {
+                // Wallet hold + release + bid + listing all commit as ONE database transaction.
                 await _db.SaveChangesAsync();
             }
             catch (DbUpdateConcurrencyException)
             {
-                return Conflict(Fail("Someone else just placed a bid. Check the new price and try again."));
+                // The wallet or the listing changed under us (e.g. two bids at once):
+                // nothing was saved, so no money was double-spent.
+                return Conflict(Fail("Someone just acted on this auction or your wallet changed. Check the new price and try again."));
             }
 
             // Tell the person who was just outbid. The bid is already saved, so a failure here must not fail the request.

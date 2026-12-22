@@ -49,9 +49,17 @@
         const sendBtn = document.getElementById('sendBtn');
         const statusEl = document.getElementById('chatStatus');
         const errorEl = document.getElementById('chatError');
+        const myTicks = new Map();   // message id -> tick element (only my own messages)
+
+        function setTickRead(tick) {
+            tick.classList.remove('text-muted');
+            tick.classList.add('text-primary');
+            tick.title = 'Read';
+        }
 
         function addMessage(m) {
             const mine = m.senderId === myId;
+            const read = !!m.isRead;
 
             const row = document.createElement('div');
             row.className = 'd-flex mb-2 ' + (mine ? 'justify-content-end' : 'justify-content-start');
@@ -67,7 +75,22 @@
 
             const meta = document.createElement('div');
             meta.className = 'small text-muted mt-1';
-            meta.textContent = (mine ? 'You' : m.senderName) + ' · ' + new Date(m.sentAt).toLocaleString();
+
+            const metaText = document.createElement('span');
+            metaText.textContent = (mine ? 'You' : m.senderName) + ' · ' + new Date(m.sentAt).toLocaleString();
+            meta.appendChild(metaText);
+
+            if (mine) {
+                const tick = document.createElement('span');
+                tick.className = 'ms-1 chat-tick ' + (read ? 'text-primary' : 'text-muted');
+                tick.title = read ? 'Read' : 'Sent';
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-check2-all';
+                tick.appendChild(icon);
+                meta.appendChild(tick);
+
+                if (typeof m.id === 'number') myTicks.set(m.id, tick);
+            }
 
             bubble.append(text, meta);
             row.appendChild(bubble);
@@ -88,12 +111,30 @@
             .withAutomaticReconnect()
             .build();
 
-        connection.on('ReceiveMessage', addMessage);
+        function markRead() {
+            if (connection.state !== signalR.HubConnectionState.Connected) return;
+            connection.invoke('MarkRead', conversationId).catch(() => { /* retried on next open */ });
+        }
+
+        connection.on('ReceiveMessage', (m) => {
+            addMessage(m);
+            // The recipient is looking at the room right now, so tell the sender it was read
+            if (m.senderId !== myId) markRead();
+        });
+
+        // The other person opened/read the room: turn my ticks blue
+        connection.on('MessagesRead', (p) => {
+            if (!p || p.conversationId !== conversationId || p.readerId === myId) return;
+            myTicks.forEach((tick, id) => {
+                if (id <= p.upToMessageId) setTickRead(tick);
+            });
+        });
 
         async function join() {
             await connection.invoke('Join', conversationId);
             statusEl.textContent = 'Connected';
             sendBtn.disabled = false;
+            markRead();
         }
 
         connection.onreconnecting(() => { statusEl.textContent = 'Reconnecting…'; sendBtn.disabled = true; });

@@ -2,6 +2,8 @@ using CurioBid.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using CurioBid.Data;
+using CurioBid.Services;
 
 namespace CurioBid.Controllers
 {
@@ -9,13 +11,17 @@ namespace CurioBid.Controllers
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly ApplicationDbContext _db;
+        private readonly IWalletService _wallets;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
-            SignInManager<ApplicationUser> signInManager)
+            SignInManager<ApplicationUser> signInManager, ApplicationDbContext db,IWalletService wallets)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _db = db;
+            _wallets = wallets;
         }
 
         // ---------- SIGNUP ----------
@@ -71,6 +77,8 @@ namespace CurioBid.Controllers
             }
 
             await _userManager.AddToRoleAsync(user, "User");
+            await _wallets.GetOrCreateAsync(user.Id);
+            await _db.SaveChangesAsync();
 
             // Sign in AFTER the role is added, so the cookie contains the role
             await _signInManager.SignInAsync(user, isPersistent: false);
@@ -122,8 +130,11 @@ namespace CurioBid.Controllers
 
             if (result.IsLockedOut)
             {
+                var locked = await _userManager.FindByEmailAsync(model.Email);
                 ModelState.AddModelError(string.Empty,
-                    "Too many failed attempts. Please try again in a few minutes.");
+                    locked?.IsDeleted == true
+                        ? "This account has been deactivated."
+                        : "Too many failed attempts. Please try again in a few minutes.");
             }
             else
             {

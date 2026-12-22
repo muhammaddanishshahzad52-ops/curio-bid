@@ -10,6 +10,7 @@ namespace CurioBid.Models
         public string PhoneNumber { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
         public bool IsSuspended { get; set; }
+        public bool IsDeleted { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 

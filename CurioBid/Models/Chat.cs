@@ -30,5 +30,9 @@
 
         public string Text { get; set; } = string.Empty;
         public DateTime SentAt { get; set; } = DateTime.UtcNow;
+
+        // Set when the other participant opens the chat room (read receipt)
+        public bool IsRead { get; set; }
+        public DateTime? ReadAt { get; set; }
     }
 }

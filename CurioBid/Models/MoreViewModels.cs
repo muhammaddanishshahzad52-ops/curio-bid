@@ -48,10 +48,12 @@ namespace CurioBid.Models
 
     public class ChatMessageViewModel
     {
+        public int Id { get; set; }
         public string SenderId { get; set; } = string.Empty;
         public string SenderName { get; set; } = string.Empty;
         public string Text { get; set; } = string.Empty;
         public DateTime SentAt { get; set; }   // UTC
+        public bool IsRead { get; set; }
     }
 
     public class ChatRoomViewModel

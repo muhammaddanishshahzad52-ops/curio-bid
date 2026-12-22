@@ -53,6 +53,10 @@
                 </ul>
 
                 <div class="d-flex gap-2 align-items-center">
+                    @if (User.Identity?.IsAuthenticated == true && User.IsInRole("User"))
+                    {
+                        @await Component.InvokeAsync("WalletBalance")
+                    }
                     <partial name="_UserMenu" />
                 </div>
             </div>

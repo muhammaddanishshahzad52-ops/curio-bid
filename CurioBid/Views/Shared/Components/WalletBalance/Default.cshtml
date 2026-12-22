@@ -1,0 +1,5 @@
+﻿@model decimal
+<a asp-controller="Wallet" asp-action="Index"
+   class="btn btn-outline-warning btn-sm" title="Available balance">
+    <i class="bi bi-wallet2 me-1"></i>$@Model.ToString("N2")
+</a>
