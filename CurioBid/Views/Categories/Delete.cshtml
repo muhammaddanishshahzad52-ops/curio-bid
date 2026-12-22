@@ -1,4 +1,4 @@
-﻿@model CategoryRowViewModel
+@model CategoryRowViewModel
 @{
     ViewData["Title"] = "Delete Category";
 }
@@ -6,32 +6,40 @@
 <div class="container my-5">
     <div class="row justify-content-center">
         <div class="col-lg-6">
-            <div class="card border-danger shadow-sm">
-                <div class="card-header bg-danger text-white py-3">
-                    <h5 class="fw-bold m-0"><i class="bi bi-exclamation-triangle me-2"></i>Delete Category</h5>
+            <a asp-action="Index" class="small text-decoration-none text-muted">
+                <i class="bi bi-arrow-left me-1"></i>Back to categories
+            </a>
+            <div class="card border-0 shadow-sm mt-2">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                    <span class="rounded-circle bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center" style="width:32px;height:32px;">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </span>
+                    <h5 class="fw-bold m-0 text-dark">Delete Category</h5>
                 </div>
                 <div class="card-body p-4">
                     @if (Model.TotalListings > 0)
                     {
-                        <div class="alert alert-warning">
+                        <div class="alert alert-warning border-0 mb-0">
                             <strong>@Model.Name</strong> has @Model.TotalListings listing(s) on record, so it can't be deleted.
                             Hide it instead to stop new submissions.
                         </div>
                     }
                     else
                     {
-                        <p>
-                            Permanently delete <strong>@Model.Name</strong>? Its reviewer assignments will be removed.
-                            This cannot be undone.
+                        <p class="mb-0 text-muted">
+                            Are you sure you want to permanently delete <strong class="text-dark">@Model.Name</strong>?
+                            Its reviewer assignments will be removed. This action cannot be undone.
                         </p>
                     }
                 </div>
-                <div class="card-footer bg-white">
+                <div class="card-footer bg-light border-0 py-3">
                     <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 justify-content-end">
-                        <a asp-action="Index" class="btn btn-secondary">Back</a>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
                         @if (Model.TotalListings == 0)
                         {
-                            <button type="submit" class="btn btn-danger fw-bold">Yes, Delete</button>
+                            <button type="submit" class="btn btn-dark fw-bold px-4">
+                                <i class="bi bi-trash me-1"></i>Delete Category
+                            </button>
                         }
                     </form>
                 </div>

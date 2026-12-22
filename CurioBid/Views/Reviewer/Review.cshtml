@@ -1,4 +1,4 @@
-﻿@model Listing
+@model Listing
 @{
     ViewData["Title"] = "Review #CB-" + Model.Id;
 }
@@ -64,12 +64,15 @@
 
                     <hr />
 
-                    <form asp-action="Review" method="post">
+                    <form asp-action="Review" method="post" id="reviewForm">
                         <input type="hidden" name="ListingId" value="@Model.Id" />
 
                         <label class="form-label fw-semibold" for="Note">Note to the seller</label>
                         <textarea name="Note" id="Note" rows="3" maxlength="500" class="form-control"
                                   placeholder="Required when rejecting or asking for more proof. Optional when approving."></textarea>
+                        <div id="noteError" class="text-danger small mt-1 d-none">
+                            Please enter a note explaining what proof is needed or why the listing is rejected.
+                        </div>
 
                         <div class="d-flex gap-2 mt-4 flex-wrap">
                             <button type="submit" name="decision" value="approve"
@@ -82,8 +85,7 @@
                                 <i class="bi bi-question-circle me-1"></i>Request More Proof
                             </button>
                             <button type="submit" name="decision" value="reject"
-                                    class="btn btn-danger fw-bold flex-grow-1 py-2"
-                                    onclick="return confirm('Reject this listing?');">
+                                    class="btn btn-dark fw-bold flex-grow-1 py-2">
                                 <i class="bi bi-x-lg me-1"></i>Reject
                             </button>
                         </div>
@@ -93,3 +95,36 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('reviewForm');
+            const note = document.getElementById('Note');
+            const noteError = document.getElementById('noteError');
+            if (!form || !note || !noteError) return;
+
+            form.addEventListener('submit', function (e) {
+                const submitter = e.submitter;
+                const decision = submitter ? submitter.value : '';
+                if ((decision === 'needsproof' || decision === 'reject') && !note.value.trim()) {
+                    e.preventDefault();
+                    noteError.classList.remove('d-none');
+                    note.classList.add('is-invalid');
+                    note.focus({ preventScroll: true });
+                    return;
+                }
+                if (decision === 'reject' && !confirm('Reject this listing?')) {
+                    e.preventDefault();
+                }
+            });
+
+            note.addEventListener('input', function () {
+                if (note.value.trim()) {
+                    noteError.classList.add('d-none');
+                    note.classList.remove('is-invalid');
+                }
+            });
+        })();
+    </script>
+}

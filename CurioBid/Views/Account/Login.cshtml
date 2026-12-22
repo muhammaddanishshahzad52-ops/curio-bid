@@ -40,8 +40,8 @@
                             <label asp-for="Password" class="form-label fw-semibold small"></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-muted"><i class="bi bi-lock"></i></span>
-                                <input asp-for="Password" class="form-control" placeholder="••••••••" />
-                                <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                <input asp-for="Password" class="form-control" placeholder="Enter your password" autocomplete="current-password" />
+                                <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Toggle password visibility">
                                     <i class="bi bi-eye" id="toggleIcon"></i>
                                 </button>
                             </div>

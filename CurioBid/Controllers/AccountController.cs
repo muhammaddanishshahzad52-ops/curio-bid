@@ -131,9 +131,11 @@ namespace CurioBid.Controllers
             if (result.IsLockedOut)
             {
                 var locked = await _userManager.FindByEmailAsync(model.Email);
+                var isAdminSuspended = locked?.IsDeleted == true ||
+                    (locked?.LockoutEnd != null && locked.LockoutEnd > DateTimeOffset.UtcNow.AddDays(1));
                 ModelState.AddModelError(string.Empty,
-                    locked?.IsDeleted == true
-                        ? "This account has been deactivated."
+                    isAdminSuspended
+                        ? "This account has been suspended by an administrator."
                         : "Too many failed attempts. Please try again in a few minutes.");
             }
             else

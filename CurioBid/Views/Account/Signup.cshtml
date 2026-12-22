@@ -21,7 +21,7 @@
                         <p class="text-muted small">Join CurioBid to buy or sell verified antique collectibles</p>
                     </div>
 
-                    <form asp-action="Signup" method="post">
+                    <form asp-action="Signup" method="post" id="signupForm">
                         <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
 
                         <div class="row">
@@ -47,8 +47,8 @@
                             <div class="col-md-6 mb-3">
                                 <label asp-for="Password" class="form-label fw-semibold small"></label>
                                 <div class="input-group">
-                                    <input asp-for="Password" class="form-control" placeholder="••••••••" />
-                                    <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                    <input asp-for="Password" class="form-control" placeholder="Create a password" autocomplete="new-password" />
+                                    <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Toggle password visibility">
                                         <i class="bi bi-eye" id="toggleIcon"></i>
                                     </button>
                                 </div>
@@ -56,7 +56,12 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label asp-for="ConfirmPassword" class="form-label fw-semibold small"></label>
-                                <input asp-for="ConfirmPassword" class="form-control" placeholder="••••••••" />
+                                <div class="input-group">
+                                    <input asp-for="ConfirmPassword" class="form-control" placeholder="Confirm your password" autocomplete="new-password" />
+                                    <button class="btn btn-outline-secondary" type="button" id="toggleConfirmPassword" aria-label="Toggle confirm password visibility">
+                                        <i class="bi bi-eye" id="toggleConfirmIcon"></i>
+                                    </button>
+                                </div>
                                 <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
                             </div>
                         </div>
@@ -70,7 +75,7 @@
                             </label>
                         </div>
                         <div class="mb-4">
-                            <span asp-validation-for="AcceptTerms" class="text-danger small"></span>
+                            <span asp-validation-for="AcceptTerms" id="acceptTermsError" class="text-danger small"></span>
                         </div>
 
                         <button type="submit" class="btn btn-warning w-100 fw-bold py-2 shadow-sm">
@@ -93,14 +98,39 @@
 
 @section Scripts {
     <script>
-        const passwordInput = document.getElementById('Password');
-        const toggleIcon = document.getElementById('toggleIcon');
+        function bindToggle(btnId, inputId, iconId) {
+            const btn = document.getElementById(btnId);
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (!btn || !input || !icon) return;
+            btn.addEventListener('click', () => {
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                icon.classList.toggle('bi-eye', !show);
+                icon.classList.toggle('bi-eye-slash', show);
+            });
+        }
+        bindToggle('togglePassword', 'Password', 'toggleIcon');
+        bindToggle('toggleConfirmPassword', 'ConfirmPassword', 'toggleConfirmIcon');
 
-        document.getElementById('togglePassword').addEventListener('click', () => {
-            const show = passwordInput.type === 'password';
-            passwordInput.type = show ? 'text' : 'password';
-            toggleIcon.classList.toggle('bi-eye', !show);
-            toggleIcon.classList.toggle('bi-eye-slash', show);
-        });
+        const signupForm = document.getElementById('signupForm');
+        const acceptTerms = document.getElementById('AcceptTerms');
+        const termsError = document.getElementById('acceptTermsError');
+        if (signupForm && acceptTerms && termsError) {
+            signupForm.addEventListener('submit', (e) => {
+                if (!acceptTerms.checked) {
+                    e.preventDefault();
+                    termsError.textContent = 'You must agree to the Refundable Bid Commitment Policy.';
+                    acceptTerms.classList.add('is-invalid');
+                    acceptTerms.focus({ preventScroll: true });
+                }
+            });
+            acceptTerms.addEventListener('change', () => {
+                if (acceptTerms.checked) {
+                    termsError.textContent = '';
+                    acceptTerms.classList.remove('is-invalid');
+                }
+            });
+        }
     </script>
 }

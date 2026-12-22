@@ -1,4 +1,4 @@
-﻿@model ChatRoomViewModel
+@model ChatRoomViewModel
 @{
     ViewData["Title"] = "Chat: " + Model.ListingTitle;
 }
@@ -55,6 +55,11 @@
             tick.classList.remove('text-muted');
             tick.classList.add('text-primary');
             tick.title = 'Read';
+            const icon = tick.querySelector('i');
+            if (icon) {
+                icon.classList.remove('bi-check2');
+                icon.classList.add('bi-check2-all');
+            }
         }
 
         function addMessage(m) {
@@ -85,7 +90,7 @@
                 tick.className = 'ms-1 chat-tick ' + (read ? 'text-primary' : 'text-muted');
                 tick.title = read ? 'Read' : 'Sent';
                 const icon = document.createElement('i');
-                icon.className = 'bi bi-check2-all';
+                icon.className = read ? 'bi bi-check2-all' : 'bi bi-check2';
                 tick.appendChild(icon);
                 meta.appendChild(tick);
 

@@ -1,4 +1,4 @@
-﻿@model ReviewerQueueViewModel
+@model ReviewerQueueViewModel
 @{
     ViewData["Title"] = "Reviewer Queue";
 }
@@ -9,7 +9,7 @@
             <h2 class="fw-bold m-0">My Verification Queue</h2>
             <p class="text-muted m-0">Listings that sellers sent to you for review.</p>
         </div>
-        <span class="badge bg-danger fs-6 px-3 py-2 shadow-sm">@Model.Pending.Count Awaiting Review</span>
+        <span class="badge bg-warning text-dark fs-6 px-3 py-2 shadow-sm">@Model.Pending.Count Awaiting Review</span>
     </div>
 
     <partial name="_Alerts" />
@@ -51,7 +51,7 @@
                             <td>$@(l.StartingPrice.ToString("N2"))</td>
                             <td class="small text-muted">@l.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
                             <td class="text-end">
-                                <a asp-action="Review" asp-route-id="@l.Id" class="btn btn-sm btn-primary fw-semibold">
+                                <a asp-action="Review" asp-route-id="@l.Id" class="btn btn-sm btn-warning fw-semibold">
                                     <i class="bi bi-search me-1"></i>Review
                                 </a>
                             </td>

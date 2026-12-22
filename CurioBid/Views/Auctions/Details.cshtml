@@ -1,4 +1,4 @@
-﻿@model AuctionDetailsViewModel
+@model AuctionDetailsViewModel
 @{
     ViewData["Title"] = Model.Title;
 
@@ -59,7 +59,7 @@
 
         <!-- Right: the live bid panel -->
         <div class="col-lg-5">
-            <div class="card border-0 shadow-sm sticky-top" style="top: 80px;">
+            <div class="card border-0 shadow-sm sticky-top" style="top: 80px; z-index: 1010;">
                 <div class="card-body p-4">
 
                     <div id="bid-panel">
@@ -166,9 +166,6 @@
 
             bidInput.min = min;
             bidInput.placeholder = min.toFixed(2);
-
-            const current = parseFloat(bidInput.value);
-            if (isNaN(current) || current < min) bidInput.value = min.toFixed(2);
 
             bidInput.disabled = ended;
             confirmBtn.disabled = ended;
